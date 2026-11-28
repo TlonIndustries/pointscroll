@@ -1,0 +1,10 @@
+# personal data: never commit
+recordings/
+scroll-cal.json
+last-frame.jpg
+shortcuts/
+# environment / downloads
+venv/
+__pycache__/
+*.task
+.DS_Store
