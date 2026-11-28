@@ -23,7 +23,7 @@ const CURL = {
 
 // The demo script: [seconds, label, pose, pointing, scroll(vx, vy) in px/s, toggle state]
 export const SCRIPT = [
-  { t: 2.6, id: 'on',    pose: 'open',  dir: 'open',  label: 'Open hand, hold 4 s', sub: 'Turns PointScroll on', hold: 'on' },
+  { t: 2.6, id: 'on',    pose: 'open',  dir: 'open',  label: 'Palm up, hold 4 s', sub: 'Turns PointScroll on', hold: 'on' },
   { t: 1.1, id: 'ready', pose: 'gun',   dir: 'ahead', label: 'Finger gun, straight ahead', sub: 'Ready. Nothing scrolls yet' },
   { t: 2.2, id: 'down',  pose: 'gun',   dir: 'down',  label: 'Point down', sub: 'Scrolls down', vy: 260 },
   { t: 0.7, id: 'ready', pose: 'gun',   dir: 'ahead', label: 'Back to straight ahead', sub: 'Stops' },
@@ -33,7 +33,7 @@ export const SCRIPT = [
   { t: 0.6, id: 'ready', pose: 'gun',   dir: 'ahead', label: 'Back to straight ahead', sub: 'Stops' },
   { t: 2.0, id: 'left',  pose: 'gun',   dir: 'left',  label: 'Point left', sub: 'Scrolls back', vx: -240 },
   { t: 1.2, id: 'stop',  pose: 'relax', dir: 'rest',  label: 'Drop the gun', sub: 'Scrolling stops' },
-  { t: 2.6, id: 'off',   pose: 'open',  dir: 'open',  label: 'Open hand, hold 4 s', sub: 'Turns PointScroll off', hold: 'off' },
+  { t: 2.6, id: 'off',   pose: 'open',  dir: 'open',  label: 'Palm up, hold 4 s', sub: 'Turns PointScroll off', hold: 'off' },
 ];
 export const TOTAL = SCRIPT.reduce((a, s) => a + s.t, 0);
 
