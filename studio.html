@@ -1,211 +1,204 @@
 <!doctype html>
-<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
 <title>PointScroll Studio</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Ccircle cx='16' cy='16' r='14' fill='%233d5afe'/%3E%3Ccircle cx='16' cy='16' r='5' fill='%23fff'/%3E%3C/svg%3E">
 <style>
-:root{--bg:#f3f1ec;--panel:#fffdf8;--ink:#23211d;--soft:#77716a;--line:#d9d3c8;--go:#2f7d5b;--warn:#b5532f;--trace:#3b4a8c;--rec:#c0392b}
-@media (prefers-color-scheme:dark){:root{--bg:#191816;--panel:#22211e;--ink:#ece7df;--soft:#9a938a;--line:#3a3732;--go:#5fbf93;--warn:#e08a63;--trace:#9fb0f0;--rec:#ff6b5b;color-scheme:dark}}
-*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.45 -apple-system,"Helvetica Neue",sans-serif}
-main{max-width:1240px;margin:0 auto;padding:20px max(16px,env(safe-area-inset-left))}
-h1{font-size:22px;margin:0 0 4px}p.sub{margin:0 0 18px;color:var(--soft)}
-.grid{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(0,1fr);gap:18px}@media(max-width:900px){.grid{grid-template-columns:1fr}}
-.card{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:16px}.stack{display:grid;gap:18px;align-content:start}
-h2{font-size:15px;margin:0 0 10px}
-.camwrap{position:relative}#cam{width:100%;display:block;border-radius:8px;background:#000;aspect-ratio:16/9;object-fit:contain}
-#ov{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;flex-direction:column;pointer-events:none;border-radius:8px}
-#ov[hidden]{display:none!important}#ov .n{font-size:120px;font-weight:800;color:#fff;text-shadow:0 2px 18px rgba(0,0,0,.7);line-height:1}
-#ov .t{font-size:22px;font-weight:700;color:#fff;text-shadow:0 1px 8px rgba(0,0,0,.8)}#ov.rec{box-shadow:inset 0 0 0 6px var(--rec)}
-.status{display:flex;gap:10px;align-items:center;margin-top:10px;flex-wrap:wrap}
-.chip{padding:4px 10px;border-radius:99px;border:1px solid var(--line);font-weight:600}.chip.on{background:var(--go);color:#fff;border-color:var(--go)}
-canvas{width:100%;display:block;border-radius:8px;background:var(--bg)}
-.lower{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.6fr);gap:12px;margin-top:12px}@media(max-width:600px){.lower{grid-template-columns:1fr}}
-.cap{color:var(--soft);font-size:12px;margin-top:4px}
-ol.steps{list-style:none;padding:0;margin:0 0 12px;display:flex;gap:6px;flex-wrap:wrap}
-ol.steps li{font-size:12px;padding:3px 8px;border-radius:99px;border:1px solid var(--line);color:var(--soft)}ol.steps li.cur{background:var(--ink);color:var(--panel);border-color:var(--ink)}ol.steps li.done{color:var(--go);border-color:var(--go)}
-.step h3{font-size:17px;margin:0 0 6px}.step p{margin:0 0 10px}
-button{font:inherit;padding:8px 12px;border-radius:8px;border:1px solid var(--line);background:var(--panel);color:var(--ink);cursor:pointer}
-button.primary{background:var(--ink);color:var(--panel);border-color:var(--ink)}button:disabled{opacity:.45;cursor:default}
-button:focus-visible{outline:2px solid var(--trace);outline-offset:2px}.row{display:flex;gap:8px;flex-wrap:wrap;margin:8px 0}
-.meter{margin:10px 0}.meter .lab{display:flex;justify-content:space-between;color:var(--soft);font-size:13px}
-.bar{position:relative;height:12px;background:var(--bg);border:1px solid var(--line);border-radius:6px;overflow:hidden}
-.bar i{position:absolute;top:0;bottom:0;left:0;background:var(--trace)}.bar b{position:absolute;top:-2px;bottom:-2px;width:2px;background:var(--warn)}
-table{width:100%;border-collapse:collapse;font-size:13px}td{padding:6px 4px;border-top:1px solid var(--line)}
-label.set{display:grid;grid-template-columns:120px 1fr 44px;gap:8px;align-items:center;margin:6px 0;font-size:13px}
-.note{color:var(--soft);font-size:13px}.ok{color:var(--go);font-weight:600}.bad{color:var(--warn);font-weight:600}
-#testbox{height:220px;overflow:auto;border:1px solid var(--line);border-radius:8px;padding:8px 12px;background:var(--bg)}
-#testbox p{margin:0 0 10px}
-</style></head><body><main>
-<h1>PointScroll Studio</h1>
-<p class="sub" id="subline"></p>
-<p class="note">On / off: hold your scrolling hand open and still (fingers spread, thumb out) for 4 seconds.</p>
-<div class="grid">
- <section class="card">
-  <h2 id="viewTitle">Live camera</h2>
-  <div class="camwrap"><img id="cam" alt="Camera view with your hands drawn on top"><div id="ov" hidden><div class="n" id="ovN"></div><div class="t" id="ovT"></div></div></div>
-  <div class="status"><span class="chip" id="eng">not scrolling</span><span class="chip" id="trk">tracking: –</span><span id="spd" class="note"></span><span id="fps" class="note"></span><button id="liveBtn" hidden>Back to live</button></div>
-  <p id="camMsg" class="bad" hidden></p>
-  <div class="lower">
-   <div><canvas id="cv" width="600" height="460"></canvas><div class="cap">Tracked hand, close up</div></div>
-   <div><canvas id="plot" width="900" height="300"></canvas><div class="cap">Thumb position over time (top = fingertip). Green = scrolling.</div></div>
-  </div>
- </section>
- <div class="stack">
-  <section class="card" aria-labelledby="setupH"><h2 id="setupH">Setup</h2>
-   <div class="row" role="group" aria-label="Gesture"><button id="mGun">Finger gun</button><button id="mPinch">Pinch &amp; hold</button><button id="mSlide">Thumb slide</button></div>
-   <ol class="steps" id="stepsNav"></ol>
-   <div id="stepBody" class="step" aria-live="polite"></div>
-  </section>
-  <section class="card"><h2>What it measures (tracked hand)</h2>
-   <div class="meter"><div class="lab"><span id="lab1">Fist (lower = more curled)</span><span id="mC"></span></div><div class="bar"><i id="bC"></i><b id="lC"></b></div></div>
-   <div class="meter"><div class="lab"><span id="lab2">Thumb to finger gap</span><span id="mG"></span></div><div class="bar"><i id="bG"></i><b id="lG"></b></div></div>
-   <div class="meter" id="m3"><div class="lab"><span>Thumb position (knuckle → tip)</span><span id="mS"></span></div><div class="bar"><i id="bS"></i></div></div>
-   <p class="note">Orange line = the limit. It scrolls while both blue bars stay left of their orange line.</p>
-  </section>
-  <section class="card"><h2>Feel</h2>
-   <label class="set">Speed<input type="range" id="gain" min="0.3" max="3" step="0.1"><span id="gainV"></span></label>
-   <label class="set">Pointing still zone<input type="range" id="gdead" min="0.1" max="0.8" step="0.05"><span id="gdeadV"></span></label>
-   <label class="set">Left / right scroll<input type="checkbox" id="hscroll"><span></span></label>
-   <label class="set">Pinch still zone<input type="range" id="jdead" min="0" max="0.6" step="0.05"><span id="jdeadV"></span></label>
-   <label class="set">Ignore tiny moves<input type="range" id="deadzone" min="0" max="1" step="0.05"><span id="deadzoneV"></span></label>
-   <label class="set">Coast after stop<input type="range" id="momentum" min="0.05" max="1" step="0.05"><span id="momentumV"></span></label>
-   <label class="set">Return-stroke lock<input type="range" id="ratchet" min="0" max="2" step="0.1"><span id="ratchetV"></span></label>
-   <p class="note">After a swipe, moving your thumb back is ignored for this many seconds, so you can reset without scrolling back. To change direction, pause that long or swipe the other way clearly faster. 0 = off.</p>
-   <label class="set">Flip direction<input type="checkbox" id="invert"><span></span></label>
-  </section>
-  <section class="card"><h2>Recordings</h2><table id="recs"></table></section>
- </div>
-</div>
-</main>
-<script>
-const $=id=>document.getElementById(id), css=n=>getComputedStyle(document.documentElement).getPropertyValue(n).trim();
-const BONES=[[0,1],[1,2],[2,3],[3,4],[0,5],[5,6],[6,7],[7,8],[5,9],[9,10],[10,11],[11,12],[9,13],[13,14],[14,15],[15,16],[13,17],[17,18],[18,19],[19,20],[0,17]];
-const cv=$('cv'),cx=cv.getContext('2d'),pl=$('plot'),px=pl.getContext('2d');
-let hist=[],mode='live',cal={},last={},phase='idle',recStarted=0,recName=null;
-const store={get(k,d){try{return JSON.parse(localStorage.getItem('tss-'+k))??d}catch(e){return d}},set(k,v){try{localStorage.setItem('tss-'+k,JSON.stringify(v))}catch(e){}}};
-let step=store.get('step',0), clips=store.get('clips',{});
-async function post(u,b){const r=await fetch(u,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(b||{})});return r.json()}
-function tracked(f){return (f.hands||[]).find(h=>h.tracked)}
-function wob(i){return Math.sin(i*12.9898)*0.8}
-function drawHand(f){
-  cx.clearRect(0,0,cv.width,cv.height);const h=tracked(f);
-  if(!h){cx.fillStyle=css('--soft');cx.font='18px -apple-system';cx.fillText('Tracked hand not in view',20,40);return}
-  const L=h.lms,xs=L.map(p=>1-p[0]),ys=L.map(p=>p[1]),mnx=Math.min(...xs),mxx=Math.max(...xs),mny=Math.min(...ys),mxy=Math.max(...ys);
-  const sc=Math.min((cv.width-80)/(mxx-mnx||1),(cv.height-80)/(mxy-mny||1))*0.9,ox=(cv.width-(mxx-mnx)*sc)/2,oy=(cv.height-(mxy-mny)*sc)/2;
-  const P=L.map((p,i)=>[ox+(xs[i]-mnx)*sc,oy+(ys[i]-mny)*sc]);cx.lineCap='round';
-  for(let pass=0;pass<2;pass++){cx.strokeStyle=css('--ink');cx.globalAlpha=pass?0.35:0.85;cx.lineWidth=pass?7:3;
-    BONES.forEach(([a,b],k)=>{cx.beginPath();cx.moveTo(P[a][0]+wob(k+pass),P[a][1]-wob(k));cx.lineTo(P[b][0]-wob(k),P[b][1]+wob(k+pass));cx.stroke()})}
-  cx.globalAlpha=0.5;cx.strokeStyle=f.engaged?css('--go'):css('--trace');cx.lineWidth=10;cx.beginPath();cx.moveTo(...P[5]);cx.lineTo(...P[6]);cx.lineTo(...P[7]);cx.stroke();cx.globalAlpha=1;
-  P.forEach((p,i)=>{cx.beginPath();cx.arc(p[0],p[1],i===4?10:4,0,7);cx.fillStyle=i===4?(f.engaged?css('--go'):css('--warn')):css('--ink');cx.fill()});
+/* No web fonts on purpose: this page never contacts the internet. */
+:root{
+  --paper:#eef1f6; --panel:#f8f9fc; --ink:#15192b; --muted:#59617a; --line:#cfd5e1;
+  --signal:#3d5afe; --signal-soft:#dfe4ff; --clay:#d6a27c; --on:#1f8a5b; --on-soft:#dcf3e8; --warn:#a1435c; --warn-soft:#f8e1e7;
+  --display:ui-rounded,"SF Pro Rounded",-apple-system,BlinkMacSystemFont,"Helvetica Neue",sans-serif;
+  --body:-apple-system,BlinkMacSystemFont,"Helvetica Neue",Arial,sans-serif;
+  color-scheme:light;
 }
-function meters(f){const lim=f.cal||cal;const set=(b,l,v,max,limit)=>{$(b).style.width=Math.min(100,Math.max(0,v/max*100))+'%';if(l&&limit!=null)$(l).style.left=Math.min(100,limit/max*100)+'%'};
-  if(f.curl==null){['mC','mG','mS'].forEach(i=>$(i).textContent='–');return}
-  if(MODE==='gun'){if(f.gcurl==null){return}set('bC','lC',f.gcurl,2.2,lim.gcurl);$('mC').textContent=f.gcurl.toFixed(2)+' / '+lim.gcurl;
-    const g=f.gdev;if(!g){$('bG').style.width='0%';$('mG').textContent='not in finger-gun pose';return}
-    if(typeof g[0]==='string'||g[0]==null){const fr=g[1]||0;$('bG').style.width=Math.min(100,fr/1.5*100)+'%';$('lG').style.left=Math.min(100,lim.gdead/1.5*100)+'%';
-      $('mG').textContent=fr<lim.gdead?'straight ahead (no scroll)':(g[0]+' '+Math.round(fr*100)+'% of your recorded point');return}
-    const dx=g[0],dy=g[1],ax=Math.abs(dx),ay=Math.abs(dy),m=Math.max(ax,ay);$('bG').style.width=Math.min(100,m/1.2*100)+'%';$('lG').style.left=Math.min(100,lim.gdead/1.2*100)+'%';
-    $('mG').textContent=m<lim.gdead?'straight ahead (no scroll)':(ay>=ax?(dy<0?'up ':'down '):(dx<0?'right ':'left '))+m.toFixed(2);return}
-  if(MODE==='pinch'){set('bC','lC',f.pinch,1.5,lim.pinch_on);$('mC').textContent=f.pinch.toFixed(2)+' / '+lim.pinch_on;
-    const j=f.joy==null?0:f.joy;$('bG').style.width=Math.min(100,Math.abs(j)/1.2*100)+'%';$('lG').style.left=Math.min(100,lim.jdead/1.2*100)+'%';
-    $('mG').textContent=f.joy==null?'not pinching':(j<0?'up ':'down ')+Math.abs(j).toFixed(2)+' (still zone '+lim.jdead+')';return}
-  set('bC','lC',f.curl,2.2,lim.curl);$('mC').textContent=f.curl.toFixed(2)+' / '+lim.curl;
-  set('bG','lG',f.gap,1.2,lim.contact);$('mG').textContent=f.gap.toFixed(2)+' / '+lim.contact;
-  $('bS').style.width=Math.min(100,Math.max(0,(f.s+0.7)/2.2*100))+'%';$('mS').textContent=f.s.toFixed(2)}
-function plot(arr){px.clearRect(0,0,pl.width,pl.height);if(arr.length<2)return;const t0=arr[0].t,t1=arr[arr.length-1].t,X=t=>(t-t0)/Math.max(1e-3,t1-t0)*pl.width,Y=s=>pl.height-((s+0.7)/2.2)*pl.height;
-  px.fillStyle=css('--go');px.globalAlpha=0.18;arr.forEach((f,i)=>{if(f.engaged&&arr[i+1])px.fillRect(X(f.t),0,X(arr[i+1].t)-X(f.t)+1,pl.height)});px.globalAlpha=1;
-  px.strokeStyle=css('--trace');px.lineWidth=2.5;px.beginPath();let st=false;const V=f=>MODE==='gun'?(f.gdev?(typeof f.gdev[0]==='string'?(f.gdev[0]==='up'?0.4-f.gdev[1]:f.gdev[0]==='down'?0.4+f.gdev[1]:0.4):0.4+f.gdev[1]):null):MODE==='pinch'?(f.joy==null?null:0.4+f.joy):f.s;arr.forEach(f=>{const v=V(f);if(v==null){st=false;return}const x=X(f.t),y=Y(v);st?px.lineTo(x,y):px.moveTo(x,y);st=true});px.stroke()}
-let lastT=0,lastSeen=Date.now();function camState(f){if(f.t!==lastT){lastT=f.t;lastSeen=Date.now()}const stale=Date.now()-lastSeen>700;
-  const m=f.dark?'The iPhone is sending a black picture. Check the phone is unlocked-then-locked on its stand, not covered, and not in Low Power Mode.':(stale?'No new frames from the iPhone camera (it paused). It resumes by itself; if it keeps happening, connect the iPhone to the Studio with a USB cable.':'');
-  $('camMsg').hidden=!m;$('camMsg').textContent=m}
-function chips(f){const tog=f.cal&&f.cal.toggle_s||4;$('eng').textContent=f.enabled===false?(f.hold>0.3?'turning ON… '+(tog-f.hold).toFixed(1)+' s':'scroll OFF: hold hand open 4 s'):(f.hold>0.3?'turning OFF… '+(tog-f.hold).toFixed(1)+' s':(f.engaged?'scrolling':'ready, not scrolling'));$('eng').classList.toggle('on',!!f.engaged);
-  const seen=(f.hands||[]).map(h=>h.label+(h.tracked?' ✓':'')).join(', ')||'no hands';$('trk').textContent='tracking '+(f.track||'–')+' · seen: '+seen;
-  $('spd').textContent=f.speed?Math.abs(f.speed)+' px/s':'';if(f.fps)$('fps').textContent=f.fps+' fps'}
-// ---------- overlay: the ONLY code that touches the countdown ----------
-function ov(n,t,rec){$('ov').hidden=!(n||t);$('ovN').textContent=n||'';$('ovT').textContent=t||'';$('ov').classList.toggle('rec',!!rec)}
-function countdownThenRecord(label){if(phase!=='idle')return;phase='count';let n=3;ov(n,'Get ready');
-  const iv=setInterval(async()=>{n--;if(n>0){ov(n,'Get ready')}else{clearInterval(iv);const r=await post('/record',{label,seconds:5});recName=r.name;recStarted=Date.now();phase='rec';ov('●','Recording '+label)}},1000)}
-function overlayTick(f){if(phase==='rec'){if(f.recording){ov(Math.ceil(f.recording.left),'Recording: '+f.recording.label,true)}else if(Date.now()-recStarted>800){phase='saved';ov('✓','Saved');setTimeout(()=>{ov();phase='idle';afterRecord()},1200)}}}
-</script>
-<script>
-// ---------- setup wizard ----------
-const STEPS_S=[
- {k:'hand',h:'Choose the hand you scroll with',p:'Hold up only that hand, side-on to the camera, until it shows below. Keep the other hand out of view.'},
- {k:'slide',h:'Record your slide',p:'Loose fist, thumb on the side of your index finger. Press Record; after the countdown, slide your thumb toward your fingertip and back, steadily, for 5 seconds.'},
- {k:'rest',h:'Record a resting fist',p:'Same fist, thumb resting on the finger, but do NOT slide. Hold still for 5 seconds. This teaches it what "not scrolling" looks like.'},
- {k:'open',h:'Record your normal hand',p:'Relax your hand: open, typing, reaching for the mouse. Move naturally for 5 seconds.'},
- {k:'fit',h:'Fit and test',p:'Fitting settings from your three clips, then try scrolling the box below.'}];
-const STEPS_P=[
- {k:'hand',h:'Choose the hand you scroll with',p:'Hold up only that hand, side-on to the camera, until it shows below. Keep the other hand out of view.'},
- {k:'pinch',h:'Record your pinch',p:'Press Record. After the countdown: pinch thumb and index together, move your hand slowly up a little, back, down a little, then let go. Repeat for 5 seconds.'},
- {k:'open',h:'Record your normal hand',p:'Relax your hand: open, typing, reaching for the mouse, without pinching. Move naturally for 5 seconds.'},
- {k:'fit',h:'Fit and test',p:'Fitting from your two clips. Then hover over the box, pinch, and move your hand up or down from where you pinched; let go to stop.'}];
-const STEPS_G=[
- {k:'hand',h:'Choose the hand you scroll with',p:'Hold up only that hand until it shows below. Keep the other hand out of view.'},
- {k:'neutral',h:'Point straight ahead',p:'Make a finger gun (index out, thumb up, other fingers curled) and point straight at your screen. Hold it still for 5 seconds. This is the "no scroll" position.'},
- {k:'up',h:'Point up',p:'Finger gun (index out, thumb up, other fingers curled). Point up the way you would to scroll up, and hold it there for 5 seconds. Small movements are fine.'},
- {k:'down',h:'Point down',p:'Finger gun (index out, thumb up, other fingers curled). Point down the way you would to scroll down, and hold it there for 5 seconds. Small movements are fine.'},
- {k:'left',h:'Point left',p:'Finger gun (index out, thumb up, other fingers curled). Point to your left the way you would to scroll left, and hold it there for 5 seconds. Small movements are fine.'},
- {k:'right',h:'Point right',p:'Finger gun (index out, thumb up, other fingers curled). Point to your right the way you would to scroll right, and hold it there for 5 seconds. Small movements are fine.'},
- {k:'open',h:'Record your normal hand',p:'Relax your hand: open, typing, reaching for the mouse, no finger gun. Move naturally for 5 seconds.'},
- {k:'fit',h:'Fit and test',p:'Fitting from your clips. Then hover over the box, make the finger gun and point up or down to scroll; drop the gun to stop.'}];
-let MODE=(store.get('gunIntro',0)?store.get('mode','gun'):(store.set('gunIntro',1),'gun')),STEPS=MODE==='gun'?STEPS_G:MODE==='pinch'?STEPS_P:STEPS_S;
-const SUB={gun:'Finger gun (index out, thumb up). Point up or down to scroll up or down, left or right to scroll sideways. The further you point, the faster. Drop the gun to stop.',pinch:'Pinch thumb and index, then move your hand a little up or down from where you pinched: it scrolls, faster the further you move. Let go to stop.',
- slide:'Loose fist, thumb on the side of your index finger. Slide toward the fingertip to scroll down, back toward the knuckle to scroll up.'};
-function setMode(m,save){MODE=m;STEPS=m==='gun'?STEPS_G:m==='pinch'?STEPS_P:STEPS_S;$('mGun').classList.toggle('primary',m==='gun');store.set('mode',m);if(save)post('/cal',{mode:m});
-  $('mPinch').classList.toggle('primary',m==='pinch');$('mSlide').classList.toggle('primary',m!=='pinch');$('subline').textContent=SUB[m];
-  $('lab1').textContent=m==='gun'?'Finger gun: other fingers curled (lower = more curled)':m==='pinch'?'Pinch (lower = closed)':'Fist (lower = more curled)';$('lab2').textContent=m==='gun'?'Pointing direction':m==='pinch'?'Up / down from where you pinched':'Thumb to finger gap';$('m3').hidden=m!=='slide';
-  if(step>=STEPS.length)step=0;renderSteps()}
-let handSeen={label:null,since:0};
-function renderSteps(){$('stepsNav').innerHTML=STEPS.map((x,i)=>`<li>${i+1} ${x.k==='hand'?'Hand':x.k==='fit'?'Fit &amp; test':x.k==='open'?'Normal hand':x.k==='rest'?'Resting fist':x.k==='pinch'?'Pinch':x.k==='neutral'?'Straight':['up','down','left','right'].includes(x.k)?x.k[0].toUpperCase()+x.k.slice(1):'Slide'}</li>`).join('');const nav=[...$('stepsNav').children];nav.forEach((li,i)=>{li.className=i===step?'cur':(i<step?'done':'')});
-  const S=STEPS[step];let h=`<h3>${S.h}</h3><p>${S.p}</p>`;
-  if(S.k==='hand') h+=`<p id="handNow" class="note">Looking for a hand…</p><div class="row"><button class="primary" id="useHand" disabled>Use this hand</button></div>`;
-  else if(S.k==='fit') h+=`<div id="fitRes" class="note">Fitting…</div><div id="testbox" tabindex="0" aria-label="Scroll test area">${Array.from({length:60},(_,i)=>`<p>Test line ${i+1}. Scroll down with your thumb toward your fingertip, and back up toward your knuckle.</p>`).join('')}</div><div class="row"><button id="redo">Start setup again</button></div>`;
-  else h+=`<div class="row"><button class="primary" id="recBtn">Record (5 s)</button>${clips[MODE+S.k]?'<button id="nextBtn">Next</button>':''}</div><div id="recRes" class="note">${clips[MODE+S.k]?'Saved: '+clips[MODE+S.k].summary:''}</div>`;
-  if(step>0&&S.k!=='fit') h+=`<div class="row"><button id="backBtn">Back</button></div>`;
-  $('stepBody').innerHTML=h;
-  const b=id=>$(id);
-  if(b('useHand')) b('useHand').onclick=async()=>{await post('/cal',{track:handSeen.label});goto(1)};
-  if(b('recBtn')) b('recBtn').onclick=()=>countdownThenRecord(S.k);
-  if(b('nextBtn')) b('nextBtn').onclick=()=>goto(step+1);
-  if(b('backBtn')) b('backBtn').onclick=()=>goto(step-1);
-  if(b('redo')) b('redo').onclick=()=>{clips={};store.set('clips',clips);goto(0)};
-  if(S.k==='fit') doFit()}
-function goto(i){step=Math.max(0,Math.min(STEPS.length-1,i));store.set('step',step);renderSteps()}
-function handStep(f){if(STEPS[step].k!=='hand'||!$('handNow'))return;const hs=f.hands||[];
-  if(hs.length===1){if(handSeen.label!==hs[0].label)handSeen={label:hs[0].label,since:Date.now()};
-    const ok=Date.now()-handSeen.since>1000;$('handNow').innerHTML=`Seeing one hand (labelled <b>${hs[0].label}</b>)${ok?'. Ready.':'. Hold still…'}`;$('useHand').disabled=!ok}
-  else{handSeen={label:null,since:0};$('useHand').disabled=true;$('handNow').textContent=hs.length?'Two hands in view: show only the hand you scroll with.':'No hand in view yet.'}}
-async function afterRecord(){const S=STEPS[step];if(!recName)return;const d=await (await fetch('/recordings/'+recName)).json();
-  const fr=d.frames.length,tr=d.frames.filter(x=>x.curl!=null).length,pct=fr?Math.round(tr/fr*100):0;
-  let summary=`${fr} frames, your tracked hand in view ${pct}% of the time`;
-  if(S.k==='slide'){const sv=d.frames.filter(x=>x.s!=null).map(x=>x.s);const rng=sv.length?(Math.max(...sv)-Math.min(...sv)):0;summary+=`, slide range ${rng.toFixed(2)}`}
-  const good=pct>=60;clips[MODE+S.k]={name:recName,summary,good};store.set('clips',clips);renderSteps();
-  $('recRes').innerHTML=(good?'<span class="ok">Good.</span> ':'<span class="bad">Your tracked hand was out of view too often. Record again.</span> ')+summary;listRecs()}
-async function doFit(){const names=(MODE==='gun'?['neutral','up','down','left','right','open']:MODE==='pinch'?['pinch','open']:['slide','rest','open']).map(k=>clips[MODE+k]&&clips[MODE+k].name).filter(Boolean);
-  if(!names.length){$('fitRes').textContent='No clips yet: go back and record them.';return}
-  const r=await post('/fit',{names});synced=false;
-  $('fitRes').innerHTML=r.error?`<span class="bad">${r.error}</span>`:`<span class="ok">Fitted.</span> Your ${MODE==='gun'?'finger gun':MODE==='pinch'?'pinch':'slide'} is recognised ${Math.round(r.slide_hit*100)}% of the time; ${MODE==='pinch'?'a normal hand':'resting/normal hand'} would trigger ${r.false_rate==null?'–':Math.round(r.false_rate*100)+'%'} of the time. Speed ${r.gain}.${r.dir_ok?' Directions recognised: '+Object.entries(r.dir_ok).map(([k,v])=>k+' '+Math.round(v*100)+'%').join(', ')+'.':''}${r.dir_notes&&Object.keys(r.dir_notes).length?' <span class="bad">'+Object.entries(r.dir_notes).map(([k,v])=>k+': '+v).join('; ')+'</span>':''} Hover over the box and try it.`}
-// ---------- recordings + replay ----------
-async function listRecs(){const r=await (await fetch('/recordings')).json();
-  $('recs').innerHTML=r.length?r.map(x=>`<tr><td>${x.label}</td><td>${x.at||''}</td><td>${x.frames} frames</td><td><button data-play="${x.name}">Play</button></td></tr>`).join(''):'<tr><td class="note">No recordings yet.</td></tr>';
-  document.querySelectorAll('[data-play]').forEach(b=>b.onclick=()=>play(b.dataset.play))}
-async function play(name){const d=await (await fetch('/recordings/'+name)).json();if(!d.frames.length)return;mode='replay';$('liveBtn').hidden=false;$('viewTitle').textContent='Replay: '+d.label+' ('+d.at+')';
-  plot(d.frames);const fr=d.frames,st=performance.now(),t0=fr[0].t;let i=0;
-  (function stepf(){if(mode!=='replay')return;const el=(performance.now()-st)/1000;while(i<fr.length-1&&fr[i+1].t-t0<=el)i++;
-    if(fr[i].img)$('cam').src='/rec-img/'+fr[i].img;drawHand(fr[i]);meters({...fr[i],cal});chips(fr[i]);
-    if(i<fr.length-1)requestAnimationFrame(stepf);else setTimeout(()=>{if(mode==='replay')play(name)},900)})()}
-$('liveBtn').onclick=()=>{mode='live';$('liveBtn').hidden=true;$('viewTitle').textContent='Live camera'};
-// live picture: fetch the newest frame whenever there is one (reconnects by itself if the service restarts)
-let camN=-1,camURL=null,camBusy=false;async function camLoop(){if(mode==='live'&&!camBusy&&last.frame_n!=null&&last.frame_n!==camN){camBusy=true;camN=last.frame_n;
-  try{const b=await (await fetch('/frame.jpg?'+camN)).blob();const u=URL.createObjectURL(b);$('cam').src=u;if(camURL)URL.revokeObjectURL(camURL);camURL=u}catch(e){}camBusy=false}
-  setTimeout(camLoop,25)}camLoop();
-// ---------- feel sliders ----------
-let synced=false;function syncCal(){if(synced||cal.gain==null)return;synced=true;['gain','deadzone','momentum','ratchet','jdead','gdead'].forEach(k=>{$(k).value=cal[k];$(k+'V').textContent=cal[k]});$('invert').checked=!!cal.invert;$('hscroll').checked=cal.hscroll!==false}
-['gain','deadzone','momentum','ratchet','jdead','gdead'].forEach(k=>{$(k).oninput=e=>$(k+'V').textContent=e.target.value;$(k).onchange=e=>post('/cal',{[k]:parseFloat(e.target.value)})});
-$('invert').onchange=e=>post('/cal',{invert:e.target.checked});$('hscroll').onchange=e=>post('/cal',{hscroll:e.target.checked});
-// ---------- live loop ----------
-async function tick(){if(mode==='live'){try{const f=await (await fetch('/state')).json();last=f;cal=f.cal||cal;hist.push(f);while(hist.length&&hist[0].t<f.t-10)hist.shift();
-  drawHand(f);meters(f);plot(hist);chips(f);syncCal();handStep(f);overlayTick(f);camState(f)}catch(e){$('eng').textContent='not running: start it with ./pointscroll.sh'}}
-  setTimeout(tick,33)}
-$('mGun').onclick=()=>{step=0;store.set('step',0);setMode('gun',true)};$('mPinch').onclick=()=>{step=0;store.set('step',0);setMode('pinch',true)};$('mSlide').onclick=()=>{step=0;store.set('step',0);setMode('slide',true)};
-setMode(MODE,true);listRecs();tick();
-</script></body></html>
+@media (prefers-color-scheme:dark){:root{--paper:#0f1220;--panel:#161a2c;--ink:#e8ebf4;--muted:#9aa2bb;--line:#2a3048;--signal:#8196ff;--signal-soft:#232a52;--on:#4cc48d;--on-soft:#12332a;--warn:#e27b95;--warn-soft:#3a1c27;color-scheme:dark}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--paper);color:var(--ink);font:15px/1.5 var(--body)}
+button{font:inherit;color:inherit}
+a{color:var(--signal)}
+:focus-visible{outline:3px solid var(--signal);outline-offset:2px;border-radius:6px}
+.wrap{max-width:1280px;margin:0 auto;padding:0 20px 40px}
+header.top{display:flex;align-items:center;gap:14px;padding:16px 0;flex-wrap:wrap}
+.brand{font:800 19px/1 var(--display);display:flex;align-items:center;gap:9px;margin-right:auto}
+.brand i{width:13px;height:13px;border-radius:50%;background:var(--signal);box-shadow:0 0 0 4px var(--signal-soft)}
+.brand small{font:500 13px var(--body);color:var(--muted)}
+.pill{font-weight:700;font-size:13px;padding:5px 12px;border-radius:999px;border:1.5px solid var(--line);color:var(--muted);background:var(--panel)}
+.pill.on{border-color:var(--on);color:var(--on);background:var(--on-soft)}
+.pill.off,.pill.bad{border-color:var(--warn);color:var(--warn);background:var(--warn-soft)}
+.tabs{display:flex;gap:4px;background:var(--panel);border:1px solid var(--line);border-radius:999px;padding:4px}
+.tabs button{border:0;background:transparent;padding:7px 14px;border-radius:999px;cursor:pointer;font-weight:600;color:var(--muted)}
+.tabs button[aria-selected="true"]{background:var(--ink);color:var(--paper)}
+
+.grid{display:grid;grid-template-columns:minmax(0,1.35fr) minmax(360px,1fr);gap:20px;align-items:start}
+@media(max-width:960px){.grid{grid-template-columns:1fr}}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:18px}
+.card h2{font:800 17px/1.2 var(--display);margin:0 0 12px}
+.stack{display:grid;gap:20px;min-width:0}.grid>*,.stack>*{min-width:0}
+
+/* camera */
+.camwrap{position:relative;border-radius:12px;overflow:hidden;background:#000}
+#cam{width:100%;display:block;aspect-ratio:4/3;object-fit:contain;background:#000}
+#ov{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;pointer-events:none}
+#ov[hidden]{display:none}
+#ov .n{font:800 128px/1 var(--display);color:#fff;text-shadow:0 2px 20px rgba(0,0,0,.75)}
+#ov .t{font:700 22px var(--display);color:#fff;text-shadow:0 1px 8px rgba(0,0,0,.85)}
+#ov.rec{box-shadow:inset 0 0 0 6px #e5484d}
+.under{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-top:12px;font-size:13px;color:var(--muted)}
+.alert{margin-top:12px;padding:10px 14px;border-radius:10px;background:var(--warn-soft);color:var(--warn);font-weight:600}
+.alert[hidden]{display:none}
+details.more{margin-top:14px;border-top:1px solid var(--line);padding-top:10px}
+details.more summary{cursor:pointer;font-weight:600;color:var(--muted)}
+.lower{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.5fr);gap:12px;margin-top:12px}
+canvas{width:100%;display:block;border-radius:10px;background:var(--paper)}
+.cap{font-size:12px;color:var(--muted);margin-top:4px}
+.meter{margin:10px 0}.meter .lab{display:flex;justify-content:space-between;font-size:13px;color:var(--muted)}
+.bar{position:relative;height:10px;border-radius:5px;background:var(--paper);border:1px solid var(--line);overflow:hidden}
+.bar i{position:absolute;inset:0 auto 0 0;background:var(--signal)}.bar b{position:absolute;top:-2px;bottom:-2px;width:2px;background:var(--warn)}
+
+/* guide */
+.progress{height:6px;border-radius:3px;background:var(--line);overflow:hidden;margin-bottom:6px}
+.progress i{display:block;height:100%;background:var(--signal);transition:width .25s}
+.stepcount{font-size:13px;color:var(--muted);margin-bottom:14px}
+.step h3{font:800 24px/1.15 var(--display);margin:0 0 8px;letter-spacing:-.01em}
+.step p{margin:0 0 12px}
+.step .lead{color:var(--muted)}
+.pose{display:flex;gap:16px;align-items:center;background:var(--paper);border:1px solid var(--line);border-radius:12px;padding:14px;margin:0 0 14px}
+.pose svg{flex:0 0 96px;width:96px;height:96px;color:var(--signal)}
+.pose img{flex:0 0 120px;width:120px;height:120px}
+.pose ul{margin:0;padding-left:18px}.pose li{margin:3px 0}
+.row{display:flex;gap:8px;flex-wrap:wrap;margin-top:6px}
+.btn{padding:10px 16px;border-radius:999px;border:1.5px solid var(--ink);background:transparent;cursor:pointer;font-weight:700}
+.btn.solid{background:var(--ink);color:var(--paper)}
+.btn.quiet{border-color:var(--line);color:var(--muted);font-weight:600}
+.btn:disabled{opacity:.4;cursor:default}
+.checks{list-style:none;padding:0;margin:0 0 14px;display:grid;gap:8px}
+.checks li{display:grid;grid-template-columns:26px 1fr;gap:8px;padding:10px 12px;border-radius:10px;border:1px solid var(--line);background:var(--paper)}
+.checks li b{display:block}.checks li span{color:var(--muted);font-size:13px}
+.checks .dot{width:22px;height:22px;border-radius:50%;border:2px solid var(--line);display:grid;place-items:center;font-size:13px;font-weight:800}
+.checks li.ok .dot{background:var(--on);border-color:var(--on);color:#fff}
+.checks li.no .dot{background:var(--warn);border-color:var(--warn);color:#fff}
+.result{padding:10px 12px;border-radius:10px;margin:10px 0;font-weight:600}
+.result.ok{background:var(--on-soft);color:var(--on)}.result.no{background:var(--warn-soft);color:var(--warn)}
+.result[hidden]{display:none}
+.scores{display:grid;gap:8px;margin:0 0 14px}
+.score{display:grid;grid-template-columns:70px 1fr 48px auto;gap:10px;align-items:center}
+.score .bar i{background:var(--on)}.score.low .bar i{background:var(--warn)}
+.score button{padding:4px 10px;font-size:13px}
+#testbox{height:190px;overflow:auto;border:1px solid var(--line);border-radius:10px;background:var(--paper);padding:10px 14px;margin-bottom:12px}
+#testbox div{white-space:nowrap;padding:5px 0;border-bottom:1px dashed var(--line);color:var(--muted)}
+
+/* ready panel */
+table.cheat{width:100%;border-collapse:collapse}
+table.cheat td{padding:9px 6px;border-top:1px solid var(--line);vertical-align:top}
+table.cheat td:first-child{font-weight:700;white-space:nowrap;padding-right:14px}
+label.set{display:grid;grid-template-columns:150px 1fr 44px;gap:10px;align-items:center;margin:8px 0;font-size:14px}
+label.set input[type=range]{width:100%;accent-color:var(--signal)}
+label.set input[type=checkbox]{width:18px;height:18px;accent-color:var(--signal);justify-self:start}
+.note{color:var(--muted);font-size:13px}
+table.recs{width:100%;border-collapse:collapse;font-size:13px}table.recs td{padding:6px 4px;border-top:1px solid var(--line)}
+details.faq{border-top:1px solid var(--line);padding:10px 0}details.faq summary{cursor:pointer;font-weight:700}details.faq p{margin:8px 0 0;color:var(--muted)}
+footer{margin-top:28px;padding-top:18px;border-top:1px solid var(--line);display:flex;gap:10px 26px;flex-wrap:wrap;justify-content:space-between;color:var(--muted);font-size:13px}
+.offline{padding:40px 20px;text-align:center}.offline[hidden]{display:none}
+.offline h2{font:800 26px var(--display);margin:0 0 8px}
+code{background:var(--paper);border:1px solid var(--line);border-radius:6px;padding:1px 6px;font:13px ui-monospace,Menlo,monospace}
+[hidden]{display:none!important}
+</style>
+</head>
+<body>
+<div class="wrap">
+<header class="top">
+  <span class="brand"><i aria-hidden="true"></i>PointScroll <small id="ver">Studio</small></span>
+  <span class="pill" id="statePill" aria-live="polite">Connecting…</span>
+  <div class="tabs" role="tablist" aria-label="Sections">
+    <button role="tab" id="tabGuide" aria-selected="true" aria-controls="panelGuide">Setup guide</button>
+    <button role="tab" id="tabUse" aria-selected="false" aria-controls="panelUse">Use &amp; settings</button>
+    <button role="tab" id="tabHelp" aria-selected="false" aria-controls="panelHelp">Help</button>
+  </div>
+</header>
+
+<div class="card offline" id="offline" hidden>
+  <h2>PointScroll isn't running</h2>
+  <p>Start it from Terminal with <code>./pointscroll.sh</code>, or say “Hey Siri, I want to go handsfree now”. This page reconnects by itself.</p>
+</div>
+
+<div class="grid" id="main">
+  <section class="card" aria-label="Camera">
+    <div class="camwrap">
+      <img id="cam" alt="Live camera picture with your hands outlined">
+      <div id="ov" hidden><div class="n" id="ovN"></div><div class="t" id="ovT"></div></div>
+    </div>
+    <div class="alert" id="camMsg" role="status" hidden></div>
+    <div class="under"><span class="pill" id="eng">not scrolling</span><span id="trk"></span><span id="perf" style="margin-left:auto"></span><button class="btn quiet" id="liveBtn" hidden>Back to live</button></div>
+    <details class="more">
+      <summary>What PointScroll measures</summary>
+      <div class="lower">
+        <div><canvas id="cv" width="560" height="420"></canvas><div class="cap">Your scrolling hand, close up</div></div>
+        <div><canvas id="plot" width="840" height="300"></canvas><div class="cap">Up/down pointing over the last 10 seconds. Green = scrolling.</div></div>
+      </div>
+      <div class="meter"><div class="lab"><span id="lab1"></span><span id="mC"></span></div><div class="bar"><i id="bC"></i><b id="lC"></b></div></div>
+      <div class="meter"><div class="lab"><span id="lab2"></span><span id="mG"></span></div><div class="bar"><i id="bG"></i><b id="lG"></b></div></div>
+      <p class="note">The thin line on each bar is the limit learned in setup.</p>
+    </details>
+  </section>
+
+  <div class="stack">
+    <section class="card" id="panelGuide" role="tabpanel" aria-labelledby="tabGuide">
+      <div class="progress" aria-hidden="true"><i id="progBar"></i></div>
+      <div class="stepcount" id="stepCount"></div>
+      <div class="step" id="stepBody" aria-live="polite"></div>
+    </section>
+
+    <section class="stack" id="panelUse" role="tabpanel" aria-labelledby="tabUse" hidden>
+      <div class="card"><h2>How to use it</h2>
+        <table class="cheat" id="cheat"></table>
+      </div>
+      <div class="card"><h2>Feel</h2>
+        <label class="set">Speed<input type="range" id="gain" min="0.3" max="3" step="0.1"><span id="gainV"></span></label>
+        <label class="set" data-mode="gun">Still zone<input type="range" id="gdead" min="0.1" max="0.8" step="0.05"><span id="gdeadV"></span></label>
+        <label class="set" data-mode="gun">Sideways scrolling<input type="checkbox" id="hscroll"><span></span></label>
+        <label class="set" data-mode="pinch">Still zone<input type="range" id="jdead" min="0" max="0.6" step="0.05"><span id="jdeadV"></span></label>
+        <label class="set" data-mode="slide">Ignore tiny moves<input type="range" id="deadzone" min="0" max="1" step="0.05"><span id="deadzoneV"></span></label>
+        <label class="set" data-mode="slide">Coast after stop<input type="range" id="momentum" min="0.05" max="1" step="0.05"><span id="momentumV"></span></label>
+        <label class="set" data-mode="slide">Return-stroke lock<input type="range" id="ratchet" min="0" max="2" step="0.1"><span id="ratchetV"></span></label>
+        <label class="set">Flip up and down<input type="checkbox" id="invert"><span></span></label>
+        <label class="set">On/off hold time<input type="range" id="toggle_s" min="2" max="10" step="0.5"><span id="toggle_sV"></span></label>
+        <p class="note">Still zone: how far you can point away from “straight ahead” before scrolling starts. Raise it if it scrolls when you don't mean to.</p>
+      </div>
+      <div class="card"><h2>Gesture</h2>
+        <div class="row" role="group" aria-label="Gesture" style="margin:0 0 10px">
+          <button class="btn quiet" data-setmode="gun">Finger gun</button><button class="btn quiet" data-setmode="pinch">Pinch &amp; hold</button><button class="btn quiet" data-setmode="slide">Thumb slide</button>
+        </div>
+        <p class="note" id="modeNote"></p>
+        <div class="row"><button class="btn" id="rerun">Run setup again</button></div>
+      </div>
+      <div class="card"><h2>Setup recordings</h2>
+        <p class="note">Short clips from setup, stored only in the <code>recordings</code> folder on this Mac. They show the camera picture, so delete them when you're happy with the setup.</p>
+        <table class="recs" id="recs"></table>
+        <div class="row"><button class="btn quiet" id="clearRecs">Delete all recordings</button></div>
+      </div>
+    </section>
+
+    <section class="card" id="panelHelp" role="tabpanel" aria-labelledby="tabHelp" hidden>
+      <h2>Help</h2>
+      <details class="faq"><summary>The picture is black</summary><p>Terminal isn't allowed to use the camera. Open System Settings › Privacy &amp; Security › Camera, turn on Terminal, then quit Terminal completely and start PointScroll again.</p></details>
+      <details class="faq"><summary>It sees my hand but nothing scrolls</summary><p>Check the pill at the top says ON (hold your hand open for 4 seconds to switch). If the guide's check says scrolling is blocked, open System Settings › Privacy &amp; Security › Accessibility and turn on Terminal. Scrolling goes to the window under your mouse pointer.</p></details>
+      <details class="faq"><summary>It scrolls when I don't mean to</summary><p>Raise “Still zone” under Use &amp; settings. If a relaxed hand sets it off, run setup again and move more naturally in the “Normal hand” step.</p></details>
+      <details class="faq"><summary>A direction is wrong or weak</summary><p>Run setup again and point further for that direction. Each direction is learned from where your camera sits, so redo setup if you move the camera.</p></details>
+      <details class="faq"><summary>The wrong hand is tracked</summary><p>Run setup again and show only your scrolling hand in step “Pick your hand”. The other hand is always ignored.</p></details>
+      <details class="faq"><summary>The iPhone camera freezes or drops</summary><p>Connect the iPhone to the Mac with a cable and keep it locked and charging. PointScroll reconnects by itself after a freeze.</p></details>
+      <details class="faq"><summary>Turning it on and off</summary><p>Hold your scrolling hand open and still for 4 seconds, or run <code>./handsfree.sh on</code> / <code>off</code>, or use the Siri shortcuts from <code>make_shortcuts.py</code>.</p></details>
+    </section>
+  </div>
+</div>
+
+<footer>
+  <span>PointScroll by T'lon Industries. Free and open source. Everything on this page stays on your Mac.</span>
+  <span>Enjoying it? Sponsor on Cash App: <a href="https://cash.app/$lassiezfaire" target="_blank" rel="noopener">$lassiezfaire</a> · Ideas or problems: <a href="mailto:claw@tlonluxe.com?subject=PointScroll%20feedback">claw@tlonluxe.com</a> · <a href="https://github.com/TlonIndustries/pointscroll" target="_blank" rel="noopener">GitHub</a></span>
+</footer>
+</div>
+<script src="/studio.js"></script>
+</body>
+</html>

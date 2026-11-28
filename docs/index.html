@@ -95,13 +95,65 @@ footer{padding-block:40px 56px;border-top:1px solid var(--line);color:var(--mute
 .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
 body[data-capture] header.top,body[data-capture] .hero>div:first-child,body[data-capture] .chips,body[data-capture] main>section,body[data-capture] footer{display:none}
 body[data-capture] .hero{display:block;padding:0}body[data-capture] .wrap{max-width:none;padding:0}body[data-capture] .stage{border-radius:0;border:0;width:100vw;height:100vh;aspect-ratio:auto}
+/* v1.1 presentation */
+body{background:
+  radial-gradient(circle at 1px 1px, color-mix(in srgb,var(--signal) 22%,transparent) 1px, transparent 1.6px) 0 0/26px 26px,
+  var(--paper);background-attachment:fixed}
+header.top{position:sticky;top:0;z-index:20;background:color-mix(in srgb,var(--paper) 88%,transparent);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);margin-inline:calc(-1*max(20px,env(safe-area-inset-left)));padding-inline:max(20px,env(safe-area-inset-left));padding-block:14px;border-bottom:1px solid transparent}
+header.top.stuck{border-bottom-color:var(--line)}
+.top nav a.gh{font-weight:700;color:var(--ink);border:1.5px solid var(--ink);padding:7px 14px;border-radius:999px}
+.stage{box-shadow:0 30px 60px -40px rgba(20,25,60,.5)}
+section{scroll-margin-top:70px}
+.gestures{grid-template-columns:repeat(5,minmax(0,1fr))}
+@media(max-width:1000px){.gestures{grid-template-columns:repeat(auto-fit,minmax(200px,1fr))}}
+.gesture{padding:0 0 20px;overflow:hidden;transition:transform .15s,border-color .15s}
+.gesture:hover{transform:translateY(-3px)}@media (prefers-reduced-motion:reduce){.gesture{transition:none}.gesture:hover{transform:none}}
+.gesture img{display:block;width:100%;height:auto;aspect-ratio:1;object-fit:contain;padding:14px 22px 0;background:radial-gradient(80% 70% at 50% 60%,var(--signal-soft),transparent 75%)}
+.gesture h3,.gesture p,.gesture .play{margin-left:20px;margin-right:20px}
+ol.guide{list-style:none;margin:0;padding:0;display:grid;gap:0}
+ol.guide>li{display:grid;grid-template-columns:64px minmax(0,1fr);gap:22px;position:relative;padding-bottom:36px}
+ol.guide>li::before{content:"";position:absolute;left:31px;top:64px;bottom:0;width:2px;background:var(--line)}
+ol.guide>li:last-child::before{display:none}ol.guide>li:last-child{padding-bottom:0}
+.num{width:64px;height:64px;border-radius:50%;background:var(--ink);color:var(--paper);display:grid;place-items:center;font:800 28px/1 var(--display)}
+.guide .body{background:var(--panel);border:1px solid var(--line);border-radius:18px;padding:24px 26px;min-width:0}
+.guide h3{font:800 26px/1.1 var(--display);letter-spacing:-.015em;margin:0 0 10px}
+.guide p{margin:0 0 12px;max-width:68ch}.guide p:last-child{margin-bottom:0}
+.aside{color:var(--muted);font-size:15px}
+code{font:14px ui-monospace,SFMono-Regular,Menlo,monospace;background:var(--paper);border:1px solid var(--line);border-radius:6px;padding:1px 6px}
+ul.ticks{list-style:none;padding:0;margin:0 0 12px;display:grid;gap:8px}
+ul.ticks li{padding-left:28px;position:relative}
+ul.ticks li::before{content:"";position:absolute;left:2px;top:.45em;width:14px;height:8px;border-left:3px solid var(--signal);border-bottom:3px solid var(--signal);transform:rotate(-45deg)}
+ul.ticks.big{gap:14px;font-size:18px}
+.btn.small{padding:10px 16px;font-size:14px;margin-top:10px}
+.shot{margin:16px 0}.shot img{display:block;width:100%;height:auto;border-radius:12px;border:1px solid var(--line);box-shadow:0 24px 50px -36px rgba(20,25,60,.6)}
+.shot figcaption{color:var(--muted);font-size:13px;margin-top:8px}
+.strip{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:8px;margin:0 0 12px}
+@media(max-width:640px){.strip{grid-template-columns:repeat(3,minmax(0,1fr))}ol.guide>li{grid-template-columns:44px minmax(0,1fr);gap:12px}.num{width:44px;height:44px;font-size:20px}ol.guide>li::before{left:21px;top:44px}.guide .body{padding:18px}}
+.strip span{display:grid;justify-items:center;gap:2px;font-size:13px;color:var(--muted);text-align:center;background:var(--paper);border:1px solid var(--line);border-radius:12px;padding:8px 4px}
+.strip img{width:72px;height:72px}
+section.band{border-top:0;padding-block:0;margin-block:8px}
+.band-in{background:var(--ink);color:var(--paper);border-radius:26px;padding:56px clamp(22px,4vw,52px)}
+.band .intro{color:color-mix(in srgb,var(--paper) 72%,var(--ink))}
+.band .pipe p{color:color-mix(in srgb,var(--paper) 72%,var(--ink))}
+.band .pipe div{border-top-color:color-mix(in srgb,var(--signal) 60%,var(--paper))}
+section.band+section{border-top:0}
+.faqs{border-top:1px solid var(--line);max-width:860px}
+.faqs details{border-bottom:1px solid var(--line);padding:16px 0}
+.faqs summary{cursor:pointer;font:800 20px/1.25 var(--display);list-style:none;display:flex;justify-content:space-between;gap:16px}
+.faqs summary::-webkit-details-marker{display:none}
+.faqs summary::after{content:"+";font-weight:600;color:var(--signal)}.faqs details[open] summary::after{content:"–"}
+.faqs p{margin:10px 0 0;color:var(--muted);max-width:68ch}
+.support{background:var(--panel);border:1px solid var(--line);border-radius:22px;padding:30px}
+.support h2{font-size:clamp(26px,3vw,34px)}.support p{color:var(--muted);margin:0 0 20px}
+.support.sponsor{background:color-mix(in srgb,var(--clay) 26%,var(--panel));border-color:color-mix(in srgb,var(--clay) 60%,var(--line))}
+.support.sponsor p{color:var(--ink)}
 </style>
 </head>
 <body>
 <div class="wrap">
 <header class="top">
   <a class="brand" href="#"><i aria-hidden="true"></i>PointScroll</a>
-  <nav aria-label="Page"><a href="#gestures">Gestures</a><a href="#setup">Setup</a><a href="#how">How it works</a><a href="#install">Install</a><a class="gh" href="https://github.com/TlonIndustries/pointscroll">GitHub</a></nav>
+  <nav aria-label="Page"><a href="#gestures">Gestures</a><a href="#guide">Setup guide</a><a href="#how">How it works</a><a href="#faq">Questions</a><a href="#support">Sponsor</a><a class="gh" href="https://github.com/TlonIndustries/pointscroll">GitHub</a></nav>
 </header>
 
 <main>
@@ -109,8 +161,8 @@ body[data-capture] .hero{display:block;padding:0}body[data-capture] .wrap{max-wi
   <div>
     <h1>Point to scroll.</h1>
     <p class="lede">Make a finger gun at your Mac. Point up or down to scroll, left or right to scroll sideways. Put it down to stop.</p>
-    <div class="cta"><a class="btn solid" href="#install">Install for Mac</a><a class="btn" href="https://github.com/TlonIndustries/pointscroll">View on GitHub</a></div>
-    <ul class="facts"><li>Free and open source</li><li>Runs entirely on your Mac</li><li>Works in every app</li></ul>
+    <div class="cta"><a class="btn solid" href="#guide">Get set up</a><a class="btn" href="https://github.com/TlonIndustries/pointscroll">View on GitHub</a></div>
+    <ul class="facts"><li>Free and open source</li><li>Runs entirely on your Mac</li><li>Works in every app</li><li>Guided setup</li></ul>
   </div>
   <div>
     <div class="stage" id="stage" role="img" aria-label="Animated 3D hand demonstrating the PointScroll gestures, with a window scrolling in response">
@@ -129,72 +181,150 @@ body[data-capture] .hero{display:block;padding:0}body[data-capture] .wrap{max-wi
 
 <section id="gestures">
   <h2>Five gestures. That's all of it.</h2>
-  <p class="intro">Your other hand stays on the keyboard or mouse. PointScroll only follows the hand you chose in setup, and ignores the other one.</p>
+  <p class="intro">Your other hand stays on the keyboard or mouse. PointScroll only follows the hand you chose in setup and ignores the other one.</p>
   <div class="gestures">
-    <button class="gesture" data-g="up"><svg viewBox="0 0 56 56" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="28" cy="28" r="25" stroke-width="2" opacity=".35"/><path d="M28 40V16M18 26l10-10 10 10"/></svg><h3>Point up</h3><p>Scrolls up. The further you point, the faster it goes.</p><span class="play">Play in the demo</span></button>
-    <button class="gesture" data-g="down"><svg viewBox="0 0 56 56" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="28" cy="28" r="25" stroke-width="2" opacity=".35"/><path d="M28 16v24M18 30l10 10 10-10"/></svg><h3>Point down</h3><p>Scrolls down. Point back at the screen to stop.</p><span class="play">Play in the demo</span></button>
-    <button class="gesture" data-g="right"><svg viewBox="0 0 56 56" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="28" cy="28" r="25" stroke-width="2" opacity=".35"/><path d="M16 28h24M30 18l10 10-10 10"/><path d="M16 28h24" transform="rotate(180 28 28)" opacity="0"/></svg><h3>Point left or right</h3><p>Scrolls sideways: timelines, wide tables, image strips.</p><span class="play">Play in the demo</span></button>
-    <button class="gesture" data-g="stop"><svg viewBox="0 0 56 56" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" aria-hidden="true"><circle cx="28" cy="28" r="25" stroke-width="2" opacity=".35"/><path d="M20 20l16 16M36 20L20 36"/></svg><h3>Drop the gun</h3><p>Scrolling stops at once. A relaxed hand never scrolls.</p><span class="play">Play in the demo</span></button>
-    <button class="gesture" data-g="on"><svg viewBox="0 0 56 56" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" aria-hidden="true"><circle cx="28" cy="28" r="25" stroke-width="2" opacity=".35"/><circle cx="28" cy="28" r="12" stroke-dasharray="56 76" transform="rotate(-90 28 28)"/></svg><h3>Open hand, 4 seconds</h3><p>Turns PointScroll on or off. Moving your hand restarts the count, so typing never triggers it.</p><span class="play">Play in the demo</span></button>
+    <button class="gesture" data-g="up"><img src="media/poses/up.png" alt="" width="180" height="180" loading="lazy"><h3>Point up</h3><p>Scrolls up. The further you point, the faster it goes.</p><span class="play">Play in the demo</span></button>
+    <button class="gesture" data-g="down"><img src="media/poses/down.png" alt="" width="180" height="180" loading="lazy"><h3>Point down</h3><p>Scrolls down. Point back at the screen to stop.</p><span class="play">Play in the demo</span></button>
+    <button class="gesture" data-g="right"><img src="media/poses/right.png" alt="" width="180" height="180" loading="lazy"><h3>Point left or right</h3><p>Scrolls sideways: timelines, wide tables, image strips.</p><span class="play">Play in the demo</span></button>
+    <button class="gesture" data-g="stop"><img src="media/poses/rest.png" alt="" width="180" height="180" loading="lazy"><h3>Drop the gun</h3><p>Scrolling stops at once. A relaxed hand never scrolls.</p><span class="play">Play in the demo</span></button>
+    <button class="gesture" data-g="on"><img src="media/poses/open.png" alt="" width="180" height="180" loading="lazy"><h3>Open hand, 4 seconds</h3><p>Turns PointScroll on or off. Moving your hand restarts the count, so typing never triggers it.</p><span class="play">Play in the demo</span></button>
   </div>
 </section>
 
-<section id="setup">
-  <h2>Setup takes about five minutes.</h2>
-  <p class="intro">A setup page opens in your browser and walks you through it: a countdown, then a 5-second recording of each step. It learns how <em>your</em> hand points from where <em>your</em> camera sits, so no two setups are the same.</p>
-  <ol class="setup">
-    <li><b>Pick your hand</b><span>Show only the hand you'll scroll with.</span></li>
-    <li><b>Straight ahead</b><span>Finger gun pointed at your screen: the "no scroll" position.</span></li>
-    <li><b>Point up</b><span>Hold it for 5 seconds.</span></li>
-    <li><b>Point down</b><span>Hold it for 5 seconds.</span></li>
-    <li><b>Point left</b><span>Hold it for 5 seconds.</span></li>
-    <li><b>Point right</b><span>Hold it for 5 seconds.</span></li>
-    <li><b>Normal hand</b><span>Type, reach, wave: it learns what to ignore.</span></li>
-    <li><b>Fit and test</b><span>Shows how well each direction is recognised, then try it.</span></li>
-  </ol>
-</section>
-
-<section id="how">
-  <h2>How it works</h2>
-  <p class="intro">No cloud, no account, and no video ever leaves your Mac. It's a camera, Google's MediaPipe hand model, and a few hundred lines of Python.</p>
-  <div class="pipe">
-    <div><b>Camera</b><p>An iPhone as a webcam (Continuity Camera), up to 1920×1440 at 60 fps. The built-in camera works too.</p></div>
-    <div><b>Find both hands</b><p>A quick pass over the whole picture finds your hands and tells them apart.</p></div>
-    <div><b>Zoom in</b><p>A full-resolution box follows your scrolling hand, so even a small hand across the room is tracked precisely.</p></div>
-    <div><b>Read the direction</b><p>The pointing direction is measured in 3D and matched to the four directions you recorded.</p></div>
-    <div><b>Scroll</b><p>Smoothed, with a still zone and an axis lock, then sent as normal scroll-wheel events. Works in every app.</p></div>
-  </div>
-</section>
-
-<section id="install">
-  <div class="two">
-    <div>
-      <h2>Install</h2>
-      <p class="intro">Needs a Mac with <a href="https://brew.sh">Homebrew</a>. Apple silicon recommended.</p>
-      <pre id="cmd">git clone https://github.com/TlonIndustries/pointscroll.git
+<section id="guide">
+  <h2>From zero to scrolling in about ten minutes.</h2>
+  <p class="intro">Five stages. The last two happen in PointScroll Studio, a page that opens on your own Mac and walks you through everything with a live camera view.</p>
+  <ol class="guide">
+    <li>
+      <div class="num" aria-hidden="true">1</div>
+      <div class="body">
+        <h3>Install</h3>
+        <p>You need a Mac with <a href="https://brew.sh">Homebrew</a>; Apple silicon is recommended. Paste this into Terminal. It installs ffmpeg and the Python packages, and downloads Google's hand model (about 8 MB).</p>
+        <pre id="cmd">git clone https://github.com/TlonIndustries/pointscroll.git
 cd pointscroll
 ./install.sh
 ./pointscroll.sh</pre>
-      <button class="btn copy" id="copyBtn">Copy commands</button>
-      <p class="intro" style="margin-top:20px">Then open <b>127.0.0.1:8795</b> for setup. The first time, macOS asks to let Terminal use the camera and control your computer: allow both.</p>
+        <button class="btn small" id="copyBtn">Copy commands</button>
+      </div>
+    </li>
+    <li>
+      <div class="num" aria-hidden="true">2</div>
+      <div class="body">
+        <h3>Say yes to two macOS questions</h3>
+        <p>The first time it runs, macOS asks on behalf of <b>Terminal</b>:</p>
+        <ul class="ticks">
+          <li><b>Camera</b>, so PointScroll can see your hand.</li>
+          <li><b>Accessibility</b>, so it can send scroll events to your apps.</li>
+        </ul>
+        <p class="aside">Missed a prompt? Open System Settings › Privacy &amp; Security, turn Terminal on under Camera and under Accessibility, then run <code>./pointscroll.sh</code> again.</p>
+      </div>
+    </li>
+    <li>
+      <div class="num" aria-hidden="true">3</div>
+      <div class="body">
+        <h3>Point a camera at yourself</h3>
+        <p>An iPhone used as a webcam (Continuity Camera) gives the sharpest picture; the built-in camera works too. It can sit across the desk: PointScroll zooms in on your hand by itself.</p>
+        <ul class="ticks">
+          <li>Light on your hand, not behind you.</li>
+          <li>Put the camera where it will stay. Setup is learned for that position.</li>
+          <li>iPhone dropping out? Plug it in with a cable.</li>
+        </ul>
+      </div>
+    </li>
+    <li>
+      <div class="num" aria-hidden="true">4</div>
+      <div class="body">
+        <h3>Follow the guided setup</h3>
+        <p>Open <b>127.0.0.1:8795</b> in your browser. The Studio checks your camera and permissions, then records a 5-second clip for each step, so it learns how <em>your</em> hand points from where <em>your</em> camera sits.</p>
+        <figure class="shot"><img src="media/studio.png" alt="PointScroll Studio: a live camera view on the left with the hand outlined, and the setup guide on the right showing the step “Point up”" width="1320" height="760" loading="lazy"><figcaption>The Studio runs on your Mac only. The camera picture here is an illustration.</figcaption></figure>
+        <div class="strip" aria-label="The clips you record">
+          <span><img src="media/poses/neutral.png" alt="" width="72" height="72" loading="lazy">Straight ahead</span>
+          <span><img src="media/poses/up.png" alt="" width="72" height="72" loading="lazy">Up</span>
+          <span><img src="media/poses/down.png" alt="" width="72" height="72" loading="lazy">Down</span>
+          <span><img src="media/poses/left.png" alt="" width="72" height="72" loading="lazy">Left</span>
+          <span><img src="media/poses/right.png" alt="" width="72" height="72" loading="lazy">Right</span>
+          <span><img src="media/poses/rest.png" alt="" width="72" height="72" loading="lazy">Normal hand</span>
+        </div>
+        <p class="aside">At the end it shows how well each direction is recognised and lets you redo any weak one.</p>
+      </div>
+    </li>
+    <li>
+      <div class="num" aria-hidden="true">5</div>
+      <div class="body">
+        <h3>Use it</h3>
+        <p>Hover the mouse over any window, make the finger gun and point. Hold your hand open for 4 seconds to switch PointScroll off, and again to switch it back on.</p>
+        <p>Want voice control? Run <code>venv/bin/python make_shortcuts.py</code>, click <b>Add Shortcut</b> twice, and turn on Shortcuts › Settings › Advanced › Allow Running Scripts. Then say <i>“Hey Siri, I want to go handsfree now”</i> or <i>“Hey Siri, hands-free off”</i>.</p>
+      </div>
+    </li>
+  </ol>
+</section>
+
+<section id="how" class="band">
+  <div class="band-in">
+    <h2>How it works</h2>
+    <p class="intro">No cloud, no account, and no video ever leaves your Mac. It's a camera, Google's MediaPipe hand model, and a few hundred lines of Python.</p>
+    <div class="pipe">
+      <div><b>Camera</b><p>Up to 1920×1440 at 60 frames a second from an iPhone; 30 fps from a built-in camera.</p></div>
+      <div><b>Find both hands</b><p>A quick pass over the whole picture finds your hands and tells them apart.</p></div>
+      <div><b>Zoom in</b><p>A full-resolution box follows your scrolling hand, so a small hand across the room is still tracked precisely.</p></div>
+      <div><b>Read the direction</b><p>The pointing direction is measured in 3D and matched to the directions you recorded.</p></div>
+      <div><b>Scroll</b><p>Smoothed, with a still zone and an axis lock, then sent as normal scroll-wheel events. Works in every app.</p></div>
     </div>
+  </div>
+</section>
+
+<section id="privacy">
+  <div class="two">
     <div>
       <h2>Private by design</h2>
-      <ul class="plain">
-        <li>Everything runs on your Mac. Nothing is uploaded.</li>
+      <ul class="ticks big">
+        <li>Everything runs on your Mac. Nothing is uploaded, and the Studio page loads nothing from the internet.</li>
         <li>The camera is only used while PointScroll is running. Stop it and the camera is released.</li>
-        <li>Setup clips stay in a local folder that is never committed or shared.</li>
-        <li>Optional voice control: <i>"Hey Siri, I want to go handsfree now"</i>.</li>
+        <li>Setup clips stay in one local folder, and the Studio has a button to delete them.</li>
+        <li>The Studio only answers your own browser on your own Mac.</li>
       </ul>
-      <h2 style="margin-top:36px;font-size:28px">Other gestures</h2>
-      <p class="intro" style="margin:0">Prefer something else? Two more are built in: <b>pinch and hold</b> (pinch, then move your hand) and a Quest-style <b>thumb slide</b>.</p>
+    </div>
+    <div>
+      <h2>Not a finger-gun person?</h2>
+      <p class="intro" style="margin-bottom:14px">Two more gestures are built in, each with its own guided setup:</p>
+      <ul class="ticks big">
+        <li><b>Pinch and hold.</b> Pinch thumb and index, then move your hand up or down. Let go to stop.</li>
+        <li><b>Thumb slide.</b> Quest-style: slide your thumb along your index finger. Needs the camera close to your hand.</li>
+      </ul>
+    </div>
+  </div>
+</section>
+
+<section id="faq">
+  <h2>Questions</h2>
+  <div class="faqs">
+    <details><summary>Which Macs and cameras does it work with?</summary><p>Any recent Mac with Homebrew; Apple silicon keeps it smooth. An iPhone as a webcam is best. Built-in and USB cameras work at 30 frames a second.</p></details>
+    <details><summary>Does it work in every app?</summary><p>Yes. PointScroll sends ordinary scroll-wheel events, so anything you can scroll with a mouse, you can scroll by pointing. Scrolling goes to the window under your mouse pointer.</p></details>
+    <details><summary>Will it scroll while I type?</summary><p>No. It only reacts to the finger-gun shape on the one hand you chose, and during setup it learns what your normal hand movements look like so it can ignore them. If it ever misfires, raise “Still zone” in the Studio.</p></details>
+    <details><summary>The picture is black, or nothing scrolls.</summary><p>That's a macOS permission. Open System Settings › Privacy &amp; Security and turn on Terminal under Camera (black picture) or Accessibility (no scrolling), then start PointScroll again. The Studio's first step checks both for you.</p></details>
+    <details><summary>I moved my camera. Now it's off.</summary><p>Directions are learned for one camera position. Open the Studio and choose “Run setup again”; it takes a couple of minutes.</p></details>
+    <details><summary>Is it really free?</summary><p>Yes: free and open source under AGPL-3.0. If it earns a place on your desk, you can sponsor it below.</p></details>
+  </div>
+</section>
+
+<section id="support">
+  <div class="two">
+    <div class="support sponsor">
+      <h2>Sponsor PointScroll</h2>
+      <p>PointScroll is free and open source. If it saves your wrists or just makes you smile, you can chip in on Cash App. It supports the time that goes into new gestures and fixes.</p>
+      <a class="btn solid" href="https://cash.app/$lassiezfaire" rel="noopener">Sponsor on Cash App · $lassiezfaire</a>
+    </div>
+    <div class="support">
+      <h2>Make it better</h2>
+      <p>Found a problem, or have an idea for a gesture or feature? Email it straight to the developer. Bug reports and pull requests are welcome on GitHub too.</p>
+      <div class="cta"><a class="btn solid" href="mailto:claw@tlonluxe.com?subject=PointScroll%20feedback">Email claw@tlonluxe.com</a><a class="btn" href="https://github.com/TlonIndustries/pointscroll/issues">Open an issue</a></div>
     </div>
   </div>
 </section>
 </main>
 
 <footer>
-  <span>PointScroll by <a href="https://github.com/TlonIndustries">T'lon Industries</a>. AGPL-3.0.</span>
+  <span>PointScroll by <a href="https://github.com/TlonIndustries">T'lon Industries</a>. AGPL-3.0. <a href="https://cash.app/$lassiezfaire" rel="noopener">Sponsor</a> · <a href="mailto:claw@tlonluxe.com?subject=PointScroll%20feedback">Feedback</a> · <a href="https://github.com/TlonIndustries/pointscroll">GitHub</a></span>
   <span>Built on ideas from <a href="https://github.com/jaredrhod/barehands">barehands</a> by Jared Rhodenizer. Hand tracking by <a href="https://ai.google.dev/edge/mediapipe/solutions/vision/hand_landmarker">Google MediaPipe</a>.</span>
 </footer>
 </div>
@@ -226,6 +356,8 @@ $('copyBtn').onclick = async () => {
   catch { const r = document.createRange(); r.selectNodeContents($('cmd')); getSelection().removeAllRanges(); getSelection().addRange(r); $('copyBtn').textContent = 'Selected: press ⌘C'; }
   setTimeout(() => $('copyBtn').textContent = 'Copy commands', 1800);
 };
+// sticky header hairline once the page scrolls
+const top = document.querySelector('header.top'); const onScroll = () => top.classList.toggle('stuck', scrollY > 8); addEventListener('scroll', onScroll, { passive: true }); onScroll();
 </script>
 </body>
 </html>

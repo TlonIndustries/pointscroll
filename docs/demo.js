@@ -11,6 +11,7 @@ const DIR = {
   down: V(0.3, -0.75, 0.5),
   left: V(-0.7, 0.06, 0.7),
   right: V(1, 0.05, 0.12),
+  front: V(0.42, 0.04, 0.9),   // towards the viewer: used for the 'straight ahead' still
 };
 
 // Finger curl per joint (radians): [mcp, pip, dip]. Thumb: [spread, mcp, ip].
@@ -126,6 +127,7 @@ export function createDemo(stage, { onStep, interactive = true } = {}) {
   const lineGeo = new THREE.BufferGeometry(); lineGeo.setAttribute('position', new THREE.BufferAttribute(new Float32Array(BONES.length * 6), 3));
   const lines = new THREE.LineSegments(lineGeo, lineMat); lines.renderOrder = 5; lines.frustumCulled = false; scene.add(lines);
 
+  const dots = on => { joints.forEach(d => d.visible = on); return on; };
   // soft floor shadow
   const sh = document.createElement('canvas'); sh.width = sh.height = 128; const g = sh.getContext('2d');
   const gr = g.createRadialGradient(64, 64, 4, 64, 64, 64); gr.addColorStop(0, 'rgba(20,25,45,0.28)'); gr.addColorStop(1, 'rgba(20,25,45,0)'); g.fillStyle = gr; g.fillRect(0, 0, 128, 128);
@@ -206,6 +208,12 @@ export function createDemo(stage, { onStep, interactive = true } = {}) {
   requestAnimationFrame(frame);
 
   return {
+    // a single still pose (used to render the gesture pictures)
+    still(dir, pose, opts = {}) {
+      stage.dataset.capture = '1'; shadow.visible = false; lines.visible = dots(opts.dots !== false);
+      setPose(orientation(dir), CURL[pose]); overlay(); renderer.render(scene, camera);
+      return canvas.toDataURL('image/png');
+    },
     play() { playing = true; }, pause() { playing = false; }, get playing() { return playing; },
     jump(id) { const i = SCRIPT.findIndex(s => s.id === id); if (i < 0) return; const pre = Math.max(0, i - 1); t = startOf(i) - 0.001; prevStep = -1; if (SCRIPT[pre]) {} only = i; playing = true; },
     seek(time) { t = time; },

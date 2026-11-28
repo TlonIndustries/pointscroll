@@ -4,9 +4,10 @@
   Hold your hand open and still for 4 s to turn scrolling on or off.
   Setup + live view: http://127.0.0.1:8795   (also: pinch-and-hold and thumb-slide modes)
 
-Based on ideas from barehands by Jared Rhodenizer (https://github.com/jaredrhod/barehands). AGPL-3.0.
+Copyright (C) 2026 T'lon Industries. Based on ideas from barehands by Jared Rhodenizer
+(https://github.com/jaredrhod/barehands). Licensed under AGPL-3.0; see LICENSE.
 """
-import argparse, json, math, re, subprocess, sys, threading, time
+import argparse, atexit, json, math, re, shutil, subprocess, sys, threading, time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 import cv2, numpy as np, mediapipe as mp
@@ -14,6 +15,8 @@ from mediapipe.tasks.python import vision
 from mediapipe.tasks.python.core.base_options import BaseOptions
 import Quartz
 
+
+VERSION = "1.1.0"
 
 def log(*a): print(time.strftime("%H:%M:%S"), *a, flush=True)
 
@@ -266,29 +269,49 @@ def fit(names):
     c["fitted"] = time.strftime("%Y-%m-%d %H:%M"); c["from"] = names
     save_cal(c); return c
 
+LABELS = {"neutral", "up", "down", "left", "right", "open", "pinch", "slide", "rest"}
+NEEDS = {"gun": ("neutral", "up", "down", "left", "right", "open"), "pinch": ("pinch", "open"), "slide": ("slide", "rest", "open")}
+NUM = {"gain": (0.2, 4), "deadzone": (0, 1), "momentum": (0.05, 1), "ratchet": (0, 2), "jdead": (0, 0.6), "gdead": (0.1, 0.8), "toggle_s": (2, 10)}
+PORT = 8795
+
+def latest_clips(mode):
+    """Newest recording of each kind this gesture needs (so setup survives a page reload)."""
+    out = []
+    for lab in NEEDS.get(mode, ()):
+        fs = sorted(REC.glob(f"*-{lab}.json"))
+        if fs: out.append(fs[-1].name)
+    return out
+
+def safe_names(names):
+    return [n for n in (Path(str(x)).name for x in names or []) if n.endswith(".json") and (REC / n).is_file()]
+
+def setup_done(c):
+    return bool(c.get("gdirs") and "up" in c["gdirs"] and "down" in c["gdirs"]) if c.get("mode") == "gun" else True
+
 class H(BaseHTTPRequestHandler):
     def log_message(self, *a): pass
+    def _local(self):
+        """Only this Mac's own browser may talk to PointScroll: blocks other websites (cross-site requests, DNS rebinding)."""
+        host = (self.headers.get("Host") or "").lower()
+        if host not in (f"127.0.0.1:{PORT}", f"localhost:{PORT}"): return False
+        origin = self.headers.get("Origin")
+        return origin is None or origin.lower() in (f"http://127.0.0.1:{PORT}", f"http://localhost:{PORT}")
     def _send(self, code, body, ctype="application/json"):
         b = body if isinstance(body, bytes) else (body if isinstance(body, str) else json.dumps(body)).encode()
         self.send_response(code); self.send_header("Content-Type", ctype); self.send_header("Cache-Control", "no-store")
         self.send_header("Content-Length", str(len(b))); self.end_headers(); self.wfile.write(b)
     def do_GET(self):
+        if not self._local(): return self._send(403, {"error": "forbidden"})
         p = self.path.split("?")[0]
         if p in ("/", "/index.html"): return self._send(200, PAGE.read_bytes(), "text/html; charset=utf-8")
+        if p.startswith("/poses/"):
+            f = HERE / "poses" / Path(p).name
+            return self._send(200, f.read_bytes(), "image/png") if f.suffix == ".png" and f.is_file() else self._send(404, {"error": "not found"})
+        if p == "/studio.js": return self._send(200, (HERE / "studio.js").read_bytes(), "text/javascript; charset=utf-8")
         if p == "/state":
             with LOCK: return self._send(200, LIVE)
         if p == "/frame.jpg":
             return self._send(200, JPEG["b"], "image/jpeg")
-        if p == "/video.mjpg":
-            self.send_response(200); self.send_header("Content-Type", "multipart/x-mixed-replace; boundary=f")
-            self.send_header("Cache-Control", "no-store"); self.end_headers(); last = -1
-            try:
-                while True:
-                    if JPEG["n"] != last:
-                        last = JPEG["n"]; b = JPEG["b"]
-                        self.wfile.write(b"--f\r\nContent-Type: image/jpeg\r\nContent-Length: " + str(len(b)).encode() + b"\r\n\r\n" + b + b"\r\n")
-                    time.sleep(0.02)
-            except Exception: return
         if p == "/recordings":
             out = []
             for f in sorted(REC.glob("*.json"), reverse=True)[:60]:
@@ -297,40 +320,85 @@ class H(BaseHTTPRequestHandler):
             return self._send(200, out)
         if p.startswith("/recordings/"):
             f = REC / Path(p).name
-            return self._send(200, f.read_bytes()) if f.exists() else self._send(404, {"error": "not found"})
+            return self._send(200, f.read_bytes()) if f.suffix == ".json" and f.is_file() else self._send(404, {"error": "not found"})
         if p.startswith("/rec-img/"):
-            f = REC / p[len("/rec-img/"):]
-            if ".." in p or not f.exists(): return self._send(404, {"error": "not found"})
+            f = (REC / p[len("/rec-img/"):].lstrip("/")).resolve()
+            if not f.is_relative_to(REC.resolve()) or f.suffix != ".jpg" or not f.is_file(): return self._send(404, {"error": "not found"})
             return self._send(200, f.read_bytes(), "image/jpeg")
         if p == "/cal": return self._send(200, load_cal())
         self._send(404, {"error": "not found"})
     def do_POST(self):
-        n = int(self.headers.get("Content-Length") or 0)
-        body = json.loads(self.rfile.read(n) or b"{}"); p = self.path.split("?")[0]
+        if not self._local() or "application/json" not in (self.headers.get("Content-Type") or ""):
+            return self._send(403, {"error": "forbidden"})
+        try:
+            body = json.loads(self.rfile.read(min(int(self.headers.get("Content-Length") or 0), 65536)) or b"{}")
+            assert isinstance(body, dict)
+        except Exception:
+            return self._send(400, {"error": "bad request"})
+        p = self.path.split("?")[0]
         if p == "/record":
-            lab = body.get("label", "slide"); d = time.strftime("%Y%m%d-%H%M%S") + "-" + lab; (REC / d).mkdir(exist_ok=True)
-            with LOCK: REC_STATE.update(label=lab, until=time.time() + float(body.get("seconds", 5)), frames=[], dir=d)
+            lab = body.get("label")
+            if lab not in LABELS: return self._send(400, {"error": "unknown step"})
+            try: secs = min(15.0, max(1.0, float(body.get("seconds", 5))))
+            except Exception: secs = 5.0
+            d = time.strftime("%Y%m%d-%H%M%S") + "-" + lab; (REC / d).mkdir(exist_ok=True)
+            with LOCK: REC_STATE.update(label=lab, until=time.time() + secs, frames=[], dir=d)
             return self._send(200, {"ok": True, "name": d + ".json"})
-        if p == "/fit": return self._send(200, fit(body.get("names") or []))
+        if p == "/fit":
+            mode = body.get("mode") if body.get("mode") in NEEDS else load_cal().get("mode", "gun")
+            names = safe_names(body.get("names")) or latest_clips(mode)
+            try: return self._send(200, fit(names) if names else {"error": "No recordings yet: record the steps first."})
+            except Exception as e: log("fit failed", repr(e)); return self._send(200, {"error": "Could not read those recordings. Record the steps again."})
         if p == "/cal":
-            c = load_cal(); c.update({k: body[k] for k in DEFAULTS if k in body}); save_cal(c); return self._send(200, c)
+            c = load_cal()
+            for k, v in body.items():
+                if k in NUM and isinstance(v, (int, float)): c[k] = float(min(NUM[k][1], max(NUM[k][0], v)))
+                elif k in ("invert", "hscroll") and isinstance(v, bool): c[k] = v
+                elif k == "mode" and v in NEEDS: c[k] = v
+                elif k == "track" and v in ("Left", "Right"): c[k] = v
+            save_cal(c); return self._send(200, c)
         if p == "/reset":
             try: CAL.unlink()
             except FileNotFoundError: pass
             return self._send(200, load_cal())
+        if p == "/recordings/clear":
+            n = 0
+            for f in list(REC.iterdir()):
+                if f.is_dir(): shutil.rmtree(f, ignore_errors=True); n += 1
+                elif f.suffix == ".json": f.unlink(missing_ok=True)
+            return self._send(200, {"ok": True, "removed": n})
         self._send(404, {"error": "not found"})
+
+def can_post_events():
+    """True when macOS lets this app send scroll events (Privacy & Security > Accessibility)."""
+    try: return bool(Quartz.CGPreflightPostEventAccess())
+    except Exception: return None
 
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--hand", default="right", choices=["right", "left"], help="used until setup picks a hand")
     ap.add_argument("--camera", default="", help="camera name (part of it is enough); default: iPhone, then FaceTime"); ap.add_argument("--port", type=int, default=8795)
+    ap.add_argument("--version", action="version", version="PointScroll " + VERSION)
     ap.add_argument("--debug", action="store_true")
     A = ap.parse_args()
-    threading.Thread(target=ThreadingHTTPServer(("127.0.0.1", A.port), H).serve_forever, daemon=True).start()
-    MODES = ((1920, 1440, 60), (1920, 1080, 60), (1280, 720, 60))
+    global PORT; PORT = A.port
+    if not shutil.which("ffmpeg"): sys.exit("PointScroll needs ffmpeg. Run ./install.sh (or: brew install ffmpeg).")
+    if not (HERE / "hand_landmarker.task").is_file(): sys.exit("The hand model is missing. Run ./install.sh to download it.")
+    try: srv = ThreadingHTTPServer(("127.0.0.1", A.port), H)
+    except OSError: sys.exit(f"PointScroll is already running (port {A.port} is in use). Stop it with ./handsfree.sh off, or open http://127.0.0.1:{A.port}")
+    threading.Thread(target=srv.serve_forever, daemon=True).start()
+    # best first; the 30 fps modes are what built-in and most USB cameras offer
+    MODES = ((1920, 1440, 60), (1920, 1080, 60), (1280, 720, 60), (1920, 1080, 30), (1280, 720, 30), (640, 480, 30))
     A.camera = pick_camera(A.camera)
+    if not A.camera: sys.exit("No camera found. Connect one (or enable iPhone Continuity Camera) and try again.")
     cap = Cam2(A.camera, MODES)
-    if not cap.isOpened(): log(f"cannot open camera {A.camera!r}"); sys.exit(1)
+    if not cap.isOpened():
+        sys.exit(f"Cannot open the camera {A.camera!r}. Allow Terminal under System Settings > Privacy & Security > Camera, then run this again.")
+    atexit.register(lambda: cap.proc and cap.proc.kill())
+    try: Quartz.CGRequestPostEventAccess()          # shows the macOS permission prompt the first time
+    except Exception: pass
+    access = can_post_events(); t_access = 0
+    if access is False: log("Scrolling is blocked: allow Terminal under System Settings > Privacy & Security > Accessibility.")
     mk = lambda n: vision.HandLandmarker.create_from_options(vision.HandLandmarkerOptions(
         base_options=BaseOptions(model_asset_path=str(HERE / "hand_landmarker.task")),
         running_mode=vision.RunningMode.VIDEO, num_hands=n,
@@ -345,7 +413,7 @@ def main():
     gxf = Scalar(2.5, 0.6); gyf = Scalar(2.5, 0.6); gdev = None; hpx = 0.0; hacc = 0.0   # finger gun
     enabled = True; open_since = None; open_anchor = None; need_release = False         # open hand 4 s = on/off
     t_frame = time.time(); dark_n = 0; gap_logged = 0
-    sig_prev = None; t_change = time.time(); restarts = 0
+    sig_prev = None; t_change = time.time(); restarts = 0; next_reconnect = 0
     frames, t_fps, t0, t_prev, fps, last_dbg = 0, time.time(), time.time(), time.time(), 0, 0
     notify("PointScroll on"); log(f"ready. setup page: http://127.0.0.1:{A.port}")
     while True:
@@ -359,11 +427,13 @@ def main():
         # frozen-picture watchdog: the iPhone link sometimes stalls and repeats one frame; reconnect it
         sig = hash(frame[::37, ::37].tobytes())
         if sig != sig_prev: sig_prev = sig; t_change = now
-        elif now - t_change > 1.5 or (dark_n > 90):
+        elif (now - t_change > 1.5 or dark_n > 90) and now >= next_reconnect:
+            next_reconnect = now + min(30, 2 ** min(restarts, 5))      # back off if it keeps happening (e.g. lens covered)
             restarts += 1; log(f"camera picture frozen {now - t_change:.1f} s: reconnecting (#{restarts})")
             try: cap.proc.kill()
             except Exception: pass
             time.sleep(0.5); cap = Cam2(A.camera, MODES); t_change = time.time(); dark_n = 0
+            atexit.register(lambda c=cap: c.proc and c.proc.kill())
             if not cap.isOpened(): log('camera reconnect failed; retrying'); time.sleep(2); continue
         if frame[::40, ::40].mean() < 8:
             dark_n += 1
@@ -373,6 +443,7 @@ def main():
         if now - t_cal > 1:
             t_cal = now; m = CAL.stat().st_mtime if CAL.exists() else 0
             if m != cal_m: cal, cal_m = load_cal(), m; log("settings reloaded")
+        if now - t_access > 2: t_access = now; access = can_post_events()
         track = cal.get("track") or ("Right" if A.hand == "right" else "Left")
         sign = -1 if cal["invert"] else 1
         Hh, Ww = frame.shape[:2]
@@ -447,13 +518,6 @@ def main():
                     gdev = (k, round(frac, 2))
                     if m > 0 and k in ("up", "down"): vt = sign * (sp if k == "down" else -sp)
                     elif m > 0 and k in ("left", "right") and cal.get("hscroll", True): ht = sp if k == "right" else -sp
-                else:
-                    ax, ay = max(0.0, abs(dx) - cal["gdead"]), max(0.0, abs(dy) - cal["gdead"])
-                    if ax > 2 * ay: ay = 0.0
-                    elif ay > 2 * ax: ax = 0.0
-                    if not cal.get("hscroll", True): ax = 0.0
-                    vt = sign * math.copysign(1, dy) * 1100 * cal["gain"] * ay * (1 + 1.2 * ay) if ay else 0.0
-                    ht = -math.copysign(1, dx) * 1100 * cal["gain"] * ax * (1 + 1.2 * ax) if ax else 0.0
                 pxs = 0.8 * pxs + 0.2 * vt; hpx = 0.8 * hpx + 0.2 * ht
             else:
                 pxs *= 0.6; hpx *= 0.6
@@ -506,14 +570,17 @@ def main():
         elif not is_open:
             open_since = None; need_release = False
         hold = (now - open_since) if open_since is not None else 0.0
-        if not enabled:
-            engaged = False; pxs = 0.0; hpx = 0.0; acc = 0.0; hacc = 0.0
+        recording = REC_STATE["label"] is not None and now < REC_STATE["until"]
+        ready = setup_done(cal)
+        if not enabled or not ready:
+            engaged = False
+        if not enabled or not ready or recording:
+            pxs = 0.0; hpx = 0.0; acc = 0.0; hacc = 0.0
         acc += -pxs * dt; whole = int(acc); acc -= whole
         hacc += -hpx * dt; hwhole = int(hacc); hacc -= hwhole
         scroll2(whole, hwhole)
         frames += 1
         if now - t_fps > 2: fps = round(frames / (now - t_fps)); frames, t_fps = 0, now
-        recording = REC_STATE["label"] is not None and now < REC_STATE["until"]
         img = None
         if recording or frames % 2 == 0:
             sm = small
@@ -540,7 +607,7 @@ def main():
                 json.dump({"label": REC_STATE["label"], "at": time.strftime("%Y-%m-%d %H:%M:%S"), "track": track, "aspect": Ww / Hh, "hand_seen": seen, "frames": fr},
                           open(REC / (REC_STATE["dir"] + ".json"), "w"))
                 log("saved recording", REC_STATE["dir"], len(fr), "frames"); REC_STATE.update(label=None, frames=[])
-            LIVE.clear(); LIVE.update(f, fps=fps, cal=cal, zoom=bool(T and T.get("zoom")), cam=f"{cap.w}x{cap.h}", dark=dark_n >= 15, cam_restarts=restarts, frame_n=JPEG["n"], lock=lock_dir,
+            LIVE.clear(); LIVE.update(f, fps=fps, cal=cal, version=VERSION, access=access, setup_done=ready, camera=A.camera, zoom=bool(T and T.get("zoom")), cam=f"{cap.w}x{cap.h}", dark=dark_n >= 15, cam_restarts=restarts, frame_n=JPEG["n"], lock=lock_dir,
                 recording=({"label": REC_STATE["label"], "left": round(REC_STATE["until"] - now, 1)} if recording else None))
         if A.debug and now - last_dbg > 0.5 and curl is not None:
             last_dbg = now; log(f"{track}: curl {curl:.2f}/{cal['curl']} gap {gap:.2f}/{cal['contact']} pos {s:+.2f} {'ENGAGED' if engaged else '-'} {round(pxs)} px/s {fps} fps")

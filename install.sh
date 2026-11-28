@@ -14,5 +14,5 @@ chmod +x pointscroll.sh handsfree.sh
 echo
 echo "Installed. Next:"
 echo "  1. ./pointscroll.sh            (macOS will ask to let Terminal use the camera and control your computer: allow both)"
-echo "  2. open http://127.0.0.1:8795  and follow the Setup steps"
+echo "  2. open http://127.0.0.1:8795  and follow the setup guide"
 echo "  Optional voice control: venv/bin/python make_shortcuts.py"
