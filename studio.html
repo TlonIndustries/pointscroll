@@ -74,6 +74,7 @@ canvas{width:100%;display:block;border-radius:10px;background:var(--paper)}
 .btn.solid{background:var(--ink);color:var(--paper)}
 .btn.quiet{border-color:var(--line);color:var(--muted);font-weight:600}
 .btn:disabled{opacity:.4;cursor:default}
+.btn small{font-weight:500;font-size:12px;opacity:.8}
 .checks{list-style:none;padding:0;margin:0 0 14px;display:grid;gap:8px}
 .checks li{display:grid;grid-template-columns:26px 1fr;gap:8px;padding:10px 12px;border-radius:10px;border:1px solid var(--line);background:var(--paper)}
 .checks li b{display:block}.checks li span{color:var(--muted);font-size:13px}
@@ -93,12 +94,17 @@ canvas{width:100%;display:block;border-radius:10px;background:var(--paper)}
 /* ready panel */
 table.cheat{width:100%;border-collapse:collapse}
 table.cheat td{padding:9px 6px;border-top:1px solid var(--line);vertical-align:top}
-table.cheat td:first-child{font-weight:700;white-space:nowrap;padding-right:14px}
+table.cheat td:first-child{font-weight:700;width:42%;padding-right:14px}
 label.set{display:grid;grid-template-columns:150px 1fr 44px;gap:10px;align-items:center;margin:8px 0;font-size:14px}
 label.set input[type=range]{width:100%;accent-color:var(--signal)}
 label.set input[type=checkbox]{width:18px;height:18px;accent-color:var(--signal);justify-self:start}
 .note{color:var(--muted);font-size:13px}
 table.recs{width:100%;border-collapse:collapse;font-size:13px}table.recs td{padding:6px 4px;border-top:1px solid var(--line)}
+.recbox{max-height:230px;overflow:auto;border:1px solid var(--line);border-radius:10px;padding:0 8px}.recbox tr:first-child td{border-top:0}
+table.recs .btn{padding:4px 12px}
+/* keep the camera in view while you scroll the settings */
+@media(min-width:961px){#main>section.card{position:sticky;top:16px}}
+body{overflow-x:hidden}table{table-layout:auto;max-width:100%}td{overflow-wrap:anywhere}
 details.faq{border-top:1px solid var(--line);padding:10px 0}details.faq summary{cursor:pointer;font-weight:700}details.faq p{margin:8px 0 0;color:var(--muted)}
 footer{margin-top:28px;padding-top:18px;border-top:1px solid var(--line);display:flex;gap:10px 26px;flex-wrap:wrap;justify-content:space-between;color:var(--muted);font-size:13px}
 .offline{padding:40px 20px;text-align:center}.offline[hidden]{display:none}
@@ -176,7 +182,7 @@ code{background:var(--paper);border:1px solid var(--line);border-radius:6px;padd
       </div>
       <div class="card"><h2>Setup recordings</h2>
         <p class="note">Short clips from setup, stored only in the <code>recordings</code> folder on this Mac. They show the camera picture, so delete them when you're happy with the setup.</p>
-        <table class="recs" id="recs"></table>
+        <div class="recbox"><table class="recs" id="recs"></table></div>
         <div class="row"><button class="btn quiet" id="clearRecs">Delete all recordings</button></div>
       </div>
     </section>

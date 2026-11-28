@@ -12,7 +12,7 @@ async function post(url, body) {
 
 // ---------- illustrations ----------
 const ARROW = { up: 'M48 70V26M30 44l18-18 18 18', down: 'M48 26v44M30 52l18 18 18-18', left: 'M70 48H26M44 30L26 48l18 18', right: 'M26 48h44M52 30l18 18-18 18' };
-const POSE_IMG = { neutral: 'neutral', up: 'up', down: 'down', left: 'left', right: 'right', open: 'rest', hand: 'open', rest: 'rest' };
+const POSE_IMG = { neutral: 'neutral', up: 'up', down: 'down', left: 'left', right: 'right', open: 'open', hand: 'open', rest: 'rest' };
 function art(kind) {
   if (mode === 'gun' && POSE_IMG[kind]) return `<img src="/poses/${POSE_IMG[kind]}.png" alt="" width="120" height="120">`;
   const ring = '<circle cx="48" cy="48" r="44" stroke-width="2" opacity=".3"/>';
@@ -39,7 +39,8 @@ const GUIDES = {
     rec('down', 'Down', 'Point down', 'Tilt the finger gun down and hold it there.', ['Keep the finger-gun shape', 'Point clearly below “straight ahead”']),
     rec('left', 'Left', 'Point to your left', 'Swing the finger gun to your left and hold. Used for sideways scrolling.', ['Keep the finger-gun shape'], true),
     rec('right', 'Right', 'Point to your right', 'Swing the finger gun to your right and hold.', ['Keep the finger-gun shape'], true),
-    rec('open', 'Normal hand', 'Now just be normal', 'No finger gun. Type, reach for the mouse, rest your hand, scratch your head. PointScroll learns what to ignore.', ['Keep the hand in view', 'Move the way you really do at your desk']),
+    rec('open', 'Moving hand', 'Now move normally', 'No finger gun. Type, reach for the mouse, wave, scratch your head, pick something up. PointScroll learns what to ignore.', ['Keep the hand in view', 'Lots of different hand shapes help']),
+    rec('rest', 'Resting hand', 'Now rest your hand', 'No finger gun. Let your hand sit the way it does when you read: on the desk, on the mouse, on your chin, loosely in the air.', ['Keep the hand in view', 'Change position a few times']),
     { kind: 'fit', name: 'Test' },
   ],
   pinch: [
@@ -71,6 +72,7 @@ const CHEAT = {
 // ---------- state ----------
 let S = {}, cal = {}, mode = 'gun', steps = GUIDES.gun, step = 0, tab = 'guide';
 let phase = 'idle', recStarted = 0, recName = null, results = {}, fitRes = null, handSeen = { label: null, since: 0 };
+let handChoices = [], handShown = '';
 let view = 'live', hist = [], lastT = 0, lastSeen = Date.now(), online = true, booted = false, synced = false;
 
 function tracked(f) { return (f.hands || []).find(h => h.tracked); }
@@ -114,9 +116,10 @@ function render() {
         <li class="ok"><span class="dot">i</span><div><b>Leave the camera where it is</b><span>Setup is learned for this camera position. If you move the camera later, run setup again.</span></div></li>
       </ul><div class="row"><button class="btn solid" data-act="next">Next</button>${back}</div>`;
   } else if (st.kind === 'hand') {
-    h = `<h3>Pick your scrolling hand</h3><p class="lead">Hold up <b>only</b> the hand you'll scroll with. Keep the other one out of the picture for a moment.</p>
+    h = `<h3>Pick your scrolling hand</h3><p class="lead">Hold up the hand you'll scroll with, or both hands, and choose.</p>
       <div class="pose">${art('hand')}<div><b id="handNow">Looking for a hand…</b><div class="note">The other hand is always ignored, so you can keep typing or using the mouse with it.</div></div></div>
-      <div class="row"><button class="btn solid" id="useHand" disabled>Use this hand</button>${back}</div>`;
+      <div class="row" id="handBtns"></div><div class="row">${back}</div>`;
+    handShown = '';
   } else if (st.kind === 'record') {
     const r = results[st.k];
     h = `<h3>${st.h}</h3><p class="lead">${st.lead}</p>
@@ -143,7 +146,7 @@ $('stepBody').addEventListener('click', async e => {
   else if (act === 'finish') { store.set('step-' + mode, 0); step = 0; setTab('use'); render(); }
   else if (act === 'record') countdownThenRecord(steps[step].k);
   else if (b.dataset.redo) goto(steps.findIndex(s => s.k === b.dataset.redo));
-  else if (b.id === 'useHand' && handSeen.label) { await post('/cal', { track: handSeen.label.replace(/2$/, '') }); goto(step + 1); }
+  else if (b.dataset.pick != null) { const c = handChoices[+b.dataset.pick]; if (c) { const r = await post('/pick', c); if (r.ok) goto(step + 1); } }
 });
 function setCheck(id, ok, text) { const li = $(id); if (!li) return; li.className = ok === null ? '' : ok ? 'ok' : 'no'; li.querySelector('.dot').textContent = ok === null ? '' : ok ? '✓' : '!'; li.querySelector(':scope > div > span').textContent = text; }
 function liveGuide(f) {
@@ -158,11 +161,18 @@ function liveGuide(f) {
     if (!h) setCheck('plSize', null, 'Hold your hand up.');
     else setCheck('plSize', size > 0.07, size > 0.16 ? 'Great: big and clear.' : size > 0.07 ? 'Good. PointScroll zooms in on your hand, so this is enough.' : 'Very small. Move the hand or the camera closer if you can.');
   } else if (st.kind === 'hand' && $('handNow')) {
-    if (hs.length === 1) {
-      if (handSeen.label !== hs[0].label) handSeen = { label: hs[0].label, since: Date.now() };
-      const ok = Date.now() - handSeen.since > 1000;
-      $('handNow').textContent = ok ? 'Got it. This hand is ready.' : 'I see one hand. Hold still…'; $('useHand').disabled = !ok;
-    } else { handSeen = { label: null, since: 0 }; $('useHand').disabled = true; $('handNow').textContent = hs.length ? 'I see two hands. Show only your scrolling hand.' : 'Looking for a hand…'; }
+    // where each hand is: the picture is mirrored, so the hand on the left of the picture is your left hand
+    const seen = hs.map(h => { const xs = h.lms.map(p => p[0]), ys = h.lms.map(p => p[1]); return { label: h.label, x: xs.reduce((a, b) => a + b) / xs.length, y: ys.reduce((a, b) => a + b) / ys.length }; })
+      .sort((a, b) => b.x - a.x);                      // raw x is not mirrored: larger x = left side of the picture
+    handChoices = seen.slice(0, 2);
+    const key = String(handChoices.length);
+    $('handNow').textContent = !seen.length ? 'Looking for a hand…' : seen.length === 1 ? 'I see one hand.' : 'I see both hands. Which one will you scroll with?';
+    if (key !== handShown) {                            // only rebuild the buttons when the number of hands changes
+      handShown = key;
+      $('handBtns').innerHTML = handChoices.length === 2
+        ? '<button class="btn solid" data-pick="0">My left hand<br><small>left side of the picture</small></button><button class="btn solid" data-pick="1">My right hand<br><small>right side of the picture</small></button>'
+        : handChoices.length === 1 ? '<button class="btn solid" data-pick="0">Use this hand</button>' : '';
+    }
   }
 }
 
@@ -194,7 +204,8 @@ async function doFit() {
   const r = await post('/fit', { mode }); fitRes = r; synced = false;
   const out = $('fitOut'); if (!out) return;
   if (r.error) { out.innerHTML = `<div class="result no">${r.error}</div>`; return; }
-  let h = `<div class="result ok">Your ${MODE_NAME[mode].toLowerCase()} is recognised ${Math.round((r.slide_hit || 0) * 100)}% of the time. A normal hand would set it off ${r.false_rate == null ? '–' : Math.round(r.false_rate * 100) + '%'} of the time.</div>`;
+  let h = `<div class="result ok">Your ${MODE_NAME[mode].toLowerCase()} is recognised ${Math.round((r.slide_hit || 0) * 100)}% of the time. A normal hand was mistaken for it ${r.false_rate == null ? '–' : Math.round(r.false_rate * 100) + '%'} of the time. Measured on ${r.scored_on || 'your clips'}.</div>`;
+  if (r.false_rate > 0.15) h += '<div class="result no">That is too many mistakes. Record the two normal-hand steps again with more varied movement, and make the finger gun a clear shape (other three fingers curled in).</div>';
   if (mode === 'gun') {
     h += '<div class="scores">' + ['up', 'down', 'left', 'right'].map(k => {
       const v = r.dir_ok && r.dir_ok[k], note = r.dir_notes && r.dir_notes[k];
@@ -249,7 +260,8 @@ function meters(f) {
   if (mode === 'gun') {
     $('lab1').textContent = 'Other fingers curled (lower = more curled)'; $('lab2').textContent = 'How far you are pointing';
     if (f.gcurl == null) { $('mC').textContent = $('mG').textContent = '–'; return; }
-    setBar('bC', 'lC', f.gcurl, 2.2, lim.gcurl); $('mC').textContent = f.gcurl.toFixed(2);
+    if (f.gprob != null) { $('lab1').textContent = 'Finger-gun match (needs 50% to start)'; setBar('bC', 'lC', f.gprob, 1, 0.5); $('mC').textContent = Math.round(f.gprob * 100) + '%'; }
+    else { setBar('bC', 'lC', f.gcurl, 2.2, lim.gcurl); $('mC').textContent = f.gcurl.toFixed(2); }
     const g = f.gdev, named = g && typeof g[0] === 'string', frac = named ? g[1] : 0;
     setBar('bG', 'lG', frac, 1.5, lim.gdead); $('mG').textContent = !g ? 'no finger gun' : !named ? 'finish setup first' : frac < lim.gdead ? 'straight ahead' : `${g[0]} ${Math.round(frac * 100)}%`;
   } else if (mode === 'pinch') {
@@ -270,7 +282,7 @@ function status(f) {
   let txt, cls;
   if (!f.setup_done) { txt = 'Needs setup'; cls = 'bad'; }
   else if (f.hold > 0.3) { txt = (f.enabled ? 'Turning off… ' : 'Turning on… ') + Math.max(0, tog - f.hold).toFixed(1) + ' s'; cls = f.enabled ? 'on' : 'off'; }
-  else { txt = f.enabled ? 'ON' : 'OFF · hold hand open ' + tog + ' s'; cls = f.enabled ? 'on' : 'off'; }
+  else { txt = f.enabled ? 'ON' : 'OFF · hold your palm up ' + tog + ' s'; cls = f.enabled ? 'on' : 'off'; }
   pill.textContent = txt; pill.className = 'pill ' + cls;
   $('eng').textContent = f.engaged ? 'scrolling' : 'not scrolling'; $('eng').className = 'pill' + (f.engaged ? ' on' : '');
   const hs = f.hands || [];
@@ -291,7 +303,7 @@ function syncSettings() {
   document.querySelectorAll('label[data-mode]').forEach(l => l.hidden = l.dataset.mode !== mode);
   document.querySelectorAll('[data-setmode]').forEach(b => { const on = b.dataset.setmode === mode; b.classList.toggle('solid', on); b.classList.toggle('quiet', !on); b.setAttribute('aria-pressed', String(on)); });
   $('modeNote').textContent = MODE_NOTE[mode];
-  $('cheat').innerHTML = [...CHEAT[mode], ['Open hand, still, ' + (cal.toggle_s || 4) + ' s', 'Turns PointScroll on or off.']].map(r => `<tr><td>${r[0]}</td><td>${r[1]}</td></tr>`).join('');
+  $('cheat').innerHTML = [...CHEAT[mode], ['Palm up to the camera, fingers spread, still, ' + (cal.toggle_s || 4) + ' s', 'Turns PointScroll on or off. A resting hand does not count.']].map(r => `<tr><td>${r[0]}</td><td>${r[1]}</td></tr>`).join('');
 }
 for (const k of SLIDERS) { $(k).oninput = e => $(k + 'V').textContent = e.target.value; $(k).onchange = async e => { await post('/cal', { [k]: parseFloat(e.target.value) }); synced = false; }; }
 $('invert').onchange = e => post('/cal', { invert: e.target.checked }); $('hscroll').onchange = e => post('/cal', { hscroll: e.target.checked });

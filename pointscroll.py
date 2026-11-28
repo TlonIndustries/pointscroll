@@ -16,7 +16,7 @@ from mediapipe.tasks.python.core.base_options import BaseOptions
 import Quartz
 
 
-VERSION = "1.1.0"
+VERSION = "1.2.0"
 
 def log(*a): print(time.strftime("%H:%M:%S"), *a, flush=True)
 
@@ -77,12 +77,45 @@ def gun_pose(P, aspect):
     v = Q[8] - Q[5]; L = float(np.linalg.norm(v)) + 1e-6
     return curl3, L / palm, float(v[0] / L), float(v[1] / L)
 
-def open_pose(P, aspect):
-    """Open hand: all four fingertips far from the wrist and the thumb out (palm lengths)."""
+def gun_feats(P, aspect):
+    """13 hand-shape measurements (palm lengths, 3D) used to tell a finger gun from any other hand shape."""
+    Q = P[:, :3] * [aspect, 1.0, aspect]; palm = float(np.linalg.norm(Q[9] - Q[0])) + 1e-6
+    d = lambda a, b: float(np.linalg.norm(Q[a] - Q[b]) / palm)
+    def straight(a, b, c):
+        u, v = Q[b] - Q[a], Q[c] - Q[b]; return float(u @ v / (np.linalg.norm(u) * np.linalg.norm(v) + 1e-9))
+    return [d(8, 5), d(12, 9), d(16, 13), d(20, 17), d(4, 5), d(8, 12), d(8, 5) - d(12, 9), straight(5, 6, 8), straight(9, 10, 12),
+            straight(13, 14, 16), d(4, 9), d(12, 0), d(16, 0)]
+
+def train_gun(Xp, Xn, steps=600, l2=0.02):
+    """Small logistic model: finger gun (your direction clips) vs everything else (your normal-hand clips)."""
+    X = np.vstack([Xp, Xn]); y = np.r_[np.ones(len(Xp)), np.zeros(len(Xn))]
+    mu, sd = X.mean(0), X.std(0) + 1e-6; Z = (X - mu) / sd; w = np.zeros(Z.shape[1]); b = 0.0
+    sw = np.where(y == 1, 0.5 / len(Xp), 0.5 / len(Xn))          # both kinds count equally
+    for _ in range(steps):
+        g = (1 / (1 + np.exp(-(Z @ w + b))) - y) * sw
+        w -= 2.0 * (Z.T @ g + l2 * w / len(w)); b -= 2.0 * float(g.sum())
+    return dict(mu=mu.tolist(), sd=sd.tolist(), w=w.tolist(), b=float(b))
+
+def gun_prob(m, feats):
+    z = (np.asarray(feats, dtype=float) - m["mu"]) / m["sd"]
+    return 1 / (1 + np.exp(-(z @ np.asarray(m["w"]) + m["b"])))
+
+def open_palm(P, aspect, open_min=1.7):
+    """The on/off sign: a hand held UP to the camera, flat-on, all five fingers straight and spread.
+    A hand resting on the desk, on the mouse or on your face does not count. Returns (is it the sign, wrist position)."""
     Q = P[:, :2] * [aspect, 1.0]; palm = float(np.linalg.norm(Q[9] - Q[0])) + 1e-6
+    Q3 = P[:, :3] * [aspect, 1.0, aspect]
+    def straight(a, b, c):
+        u, v = Q3[b] - Q3[a], Q3[c] - Q3[b]; return float(u @ v / (np.linalg.norm(u) * np.linalg.norm(v) + 1e-9))
     tips = float(np.mean([np.linalg.norm(Q[t] - Q[0]) for t in (8, 12, 16, 20)]) / palm)
-    thumb = float(np.linalg.norm(Q[4] - Q[5]) / palm)
-    return tips, thumb, Q[0] / palm
+    ok = (tips > open_min                                                             # fingers fully out
+          and float(np.linalg.norm(Q[4] - Q[5]) / palm) > 0.55                        # thumb out to the side
+          and all(straight(m, m + 1, m + 3) > 0.9 for m in (5, 9, 13, 17))            # every finger straight
+          and all((Q[m][1] - Q[m + 3][1]) / palm > 0.45 for m in (5, 9, 13, 17))      # fingertips above the knuckles: hand held upright
+          and (Q[0][1] - Q[12][1]) / palm > 1.5                                       # middle fingertip well above the wrist
+          and float(np.linalg.norm(Q[5] - Q[17]) / palm) > 0.5                        # flat-on to the camera, not edge-on
+          and float(np.linalg.norm(Q[8] - Q[20]) / palm) > 0.9)                       # fingers spread
+    return ok, Q[0] / palm
 
 def v2(P, i): return P[i, :2]
 
@@ -193,8 +226,9 @@ def fit_gun(names):
         for f in d["frames"]:
             th = next((h for h in f.get("hands", []) if h.get("tracked")), None)
             if th is None: continue
-            gc_, ge_, gx_, gy_ = gun_pose(np.array(th["lms"], dtype=float), d.get("aspect", 4 / 3))
-            fr.append(dict(t=f["t"], gcurl=gc_, gext=ge_, gx=gx_, gy=gy_))
+            P_ = np.array(th["lms"], dtype=float); asp_ = d.get("aspect", 4 / 3)
+            gc_, ge_, gx_, gy_ = gun_pose(P_, asp_)
+            fr.append(dict(t=f["t"], gcurl=gc_, gext=ge_, gx=gx_, gy=gy_, x=gun_feats(P_, asp_), clip=n))
         if fr and d.get("label") in DIRS: fr = [f for f in fr if f["t"] - fr[0]["t"] > 0.8]     # skip the first moment (moving into position)
         lab = d.get("label")
         if lab == "neutral": neu += fr
@@ -226,6 +260,21 @@ def fit_gun(names):
     is_gun = lambda f: f["gcurl"] < c["gcurl"] and f["gext"] > c["gext"]
     c["slide_hit"] = round(sum(1 for f in gun if is_gun(f)) / len(gun), 3)
     c["false_rate"] = round(sum(1 for f in other if is_gun(f)) / len(other), 3) if other else None
+    c["gmodel"] = None; c["scored_on"] = "the same clips"
+    if len(other) >= 30:
+        # learn from the first 70% of every clip, score on the last 30% it has not seen, then keep a model trained on everything
+        def split(frames):
+            a, b = [], []
+            for name in sorted({f["clip"] for f in frames}):
+                fs = [f["x"] for f in frames if f["clip"] == name]; k = int(len(fs) * 0.7); a += fs[:k]; b += fs[k:]
+            return np.array(a), np.array(b)
+        (pa, pb), (na, nb) = split(gun), split(other)
+        if len(pb) and len(nb):
+            m = train_gun(pa, na)
+            c["slide_hit"] = round(float(np.mean(gun_prob(m, pb) > 0.5)), 3)
+            c["false_rate"] = round(float(np.mean(gun_prob(m, nb) > 0.5)), 3)
+            c["scored_on"] = "a held-back part of your clips"
+        c["gmodel"] = train_gun(np.array([f["x"] for f in gun]), np.array([f["x"] for f in other]))
     # check: does each direction clip come out as that direction?
     acc = {}
     for k, fr in dirs.items():
@@ -270,7 +319,7 @@ def fit(names):
     save_cal(c); return c
 
 LABELS = {"neutral", "up", "down", "left", "right", "open", "pinch", "slide", "rest"}
-NEEDS = {"gun": ("neutral", "up", "down", "left", "right", "open"), "pinch": ("pinch", "open"), "slide": ("slide", "rest", "open")}
+NEEDS = {"gun": ("neutral", "up", "down", "left", "right", "open", "rest"), "pinch": ("pinch", "open"), "slide": ("slide", "rest", "open")}
 NUM = {"gain": (0.2, 4), "deadzone": (0, 1), "momentum": (0.05, 1), "ratchet": (0, 2), "jdead": (0, 0.6), "gdead": (0.1, 0.8), "toggle_s": (2, 10)}
 PORT = 8795
 
@@ -357,6 +406,16 @@ class H(BaseHTTPRequestHandler):
                 elif k == "mode" and v in NEEDS: c[k] = v
                 elif k == "track" and v in ("Left", "Right"): c[k] = v
             save_cal(c); return self._send(200, c)
+        if p == "/pick":                       # setup: "use this hand" (its label, and where it is in the picture right now)
+            lab = str(body.get("label", "")).rstrip("2")
+            try: x, y = float(body["x"]), float(body["y"]); assert 0 <= x <= 1 and 0 <= y <= 1 and lab in ("Left", "Right")
+            except Exception: return self._send(400, {"error": "bad hand"})
+            c = load_cal(); c["track"] = lab; save_cal(c); CONTROL["pick"] = (x, y)
+            return self._send(200, {"ok": True, "track": lab})
+        if p == "/enabled":
+            v = body.get("on")
+            if not isinstance(v, bool): return self._send(400, {"error": "send {\"on\": true or false}"})
+            CONTROL["enabled"] = v; return self._send(200, {"ok": True, "enabled": v})
         if p == "/reset":
             try: CAL.unlink()
             except FileNotFoundError: pass
@@ -368,6 +427,14 @@ class H(BaseHTTPRequestHandler):
                 elif f.suffix == ".json": f.unlink(missing_ok=True)
             return self._send(200, {"ok": True, "removed": n})
         self._send(404, {"error": "not found"})
+
+CONTROL = {"enabled": None, "pick": None}       # set by POST /enabled; picked up by the main loop
+
+def feedback(on):
+    """Sound + notification, so you know it switched even when the Studio page is closed."""
+    snd = "/System/Library/Sounds/" + ("Glass" if on else "Pop") + ".aiff"
+    if Path(snd).exists(): subprocess.Popen(["afplay", snd], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    notify("Scrolling ON" if on else "Scrolling OFF. Hold your hand open 4 s to turn it back on")
 
 def can_post_events():
     """True when macOS lets this app send scroll events (Privacy & Security > Accessibility)."""
@@ -415,7 +482,7 @@ def main():
     t_frame = time.time(); dark_n = 0; gap_logged = 0
     sig_prev = None; t_change = time.time(); restarts = 0; next_reconnect = 0
     frames, t_fps, t0, t_prev, fps, last_dbg = 0, time.time(), time.time(), time.time(), 0, 0
-    notify("PointScroll on"); log(f"ready. setup page: http://127.0.0.1:{A.port}")
+    notify("PointScroll is running. Scrolling ON"); log(f"ready. setup page: http://127.0.0.1:{A.port}")
     while True:
         ok, frame = cap.read()
         if frame is None:
@@ -446,6 +513,9 @@ def main():
         if now - t_access > 2: t_access = now; access = can_post_events()
         track = cal.get("track") or ("Right" if A.hand == "right" else "Left")
         sign = -1 if cal["invert"] else 1
+        if CONTROL["pick"] is not None:          # the hand chosen in setup: follow it from where it is now
+            roi_c = np.array(CONTROL["pick"], dtype=float); roi_s = roi_s or 480.0; roi_miss = 0
+            track = cal["track"] = load_cal().get("track") or track; CONTROL["pick"] = None
         Hh, Ww = frame.shape[:2]
         small = cv2.resize(frame, (640, int(640 * Hh / Ww)), interpolation=cv2.INTER_AREA)
         ts = int((now - t0) * 1000)
@@ -457,10 +527,13 @@ def main():
                 if any(h["label"] == lab for h in over): lab += "2"
                 over.append({"label": lab, "P": np.array([[p.x, p.y, p.z] for p in lms], dtype=float)})
         # the scrolling hand: label from setup, and when the model gives both hands the same label, the one nearest the zoom box
+        near = lambda h: float(np.hypot(*(h["P"][[0, 5, 9], :2].mean(0) - roi_c))) if roi_c is not None else 9.0
         cands = [h for h in over if h["label"].rstrip("2") == track]
-        if len(cands) > 1 and roi_c is not None:
-            cands.sort(key=lambda h: float(np.hypot(*(h["P"][[0, 5, 9], :2].mean(0) - roi_c))))
+        if len(cands) > 1 and roi_c is not None: cands.sort(key=near)
         Tov = cands[0] if cands else None
+        if roi_c is not None and over:                 # the model often swaps Left/Right when the palm turns: trust position
+            closest = min(over, key=near)
+            if near(closest) < 0.12 and (Tov is None or near(Tov) > 0.2): Tov = closest
         for h in over: h["is_track"] = h is Tov
         if Tov is not None:
             c = Tov["P"][[0, 5, 9, 13, 17], :2].mean(0)
@@ -494,15 +567,16 @@ def main():
             P = eus.setdefault("__tracked", Euro(mn=1.0, beta=4.0))(src, now)
             hands.append({"label": track, "lms": np.round(P, 4).tolist(), "P": P, "tracked": True, "zoom": Pt is not None})
         T = next((h for h in hands if h["tracked"]), None)
-        curl = s = gap = sf = pr = py = None; hit = False; palm = 1.0; gcu = gex = gx = gy = None; otips = othumb = owrist = None
+        curl = s = gap = sf = pr = py = None; hit = False; palm = 1.0; gcu = gex = gx = gy = None; otips = othumb = owrist = None; gpr = None
         if T is not None:
             curl, s, gap = pose(T["P"])
             pr, py, palm = pinch_pose(T["P"])
             gcu, gex, gx, gy = gun_pose(T["P"], Ww / Hh)
-            otips, othumb, owrist = open_pose(T["P"], Ww / Hh)
+            if cal.get("gmodel"): gpr = float(gun_prob(cal["gmodel"], gun_feats(T["P"], Ww / Hh)))
             hit = curl < cal["curl"] and gap < cal["contact"] and -0.7 < s < 1.5
         if cal.get("mode") == "gun":
-            held = gcu is not None and gcu < cal["gcurl"] * (1.08 if engaged else 1.0) and gex > cal["gext"] * (0.9 if engaged else 1.0)
+            if gpr is not None: held = gpr > (0.25 if engaged else 0.5)          # learned finger-gun match (easier to keep than to start)
+            else: held = gcu is not None and gcu < cal["gcurl"] * (1.08 if engaged else 1.0) and gex > cal["gext"] * (0.9 if engaged else 1.0)
             if held: on_n += 1; off_n = 0
             else: off_n += 1; on_n = 0
             if not engaged and on_n >= 3: engaged = True; gxf.reset(); gyf.reset()
@@ -560,15 +634,22 @@ def main():
             else:
                 pxs *= math.exp(-dt / max(0.05, cal["momentum"]))
                 if abs(pxs) < 25: pxs = 0.0
-        is_open = otips is not None and otips > cal["open_min"] and othumb > 0.55
+        best_open = None
+        for h in hands:                                 # either hand can switch PointScroll on or off
+            ok_, wrist_ = open_palm(h["P"], Ww / Hh, cal["open_min"])
+            if ok_ and best_open is None: best_open = (1, wrist_)
+        is_open = best_open is not None; owrist = best_open[1] if best_open else None
         if is_open and not need_release:
             if open_since is None or open_anchor is None or np.linalg.norm(owrist - open_anchor) > 0.6:
                 open_since = now; open_anchor = owrist                  # restart the timer if the hand moves around (typing, reaching)
             elif now - open_since >= cal["toggle_s"]:
                 enabled = not enabled; need_release = True; open_since = None
-                notify("hand scrolling " + ("ON" if enabled else "OFF")); log("open hand", cal["toggle_s"], "s: scrolling", "ON" if enabled else "OFF")
+                feedback(enabled); log("open hand", cal["toggle_s"], "s: scrolling", "ON" if enabled else "OFF")
         elif not is_open:
             open_since = None; need_release = False
+        if CONTROL["enabled"] is not None:
+            if CONTROL["enabled"] != enabled: enabled = CONTROL["enabled"]; feedback(enabled); log("scrolling", "ON" if enabled else "OFF", "(command)")
+            CONTROL["enabled"] = None; open_since = None
         hold = (now - open_since) if open_since is not None else 0.0
         recording = REC_STATE["label"] is not None and now < REC_STATE["until"]
         ready = setup_done(cal)
@@ -597,7 +678,7 @@ def main():
             img = cv2.imencode(".jpg", ov_img, [cv2.IMWRITE_JPEG_QUALITY, 72])[1].tobytes()
             JPEG["b"] = img; JPEG["n"] += 1
         pub = [{k: h[k] for k in ("label", "lms", "tracked")} for h in hands]
-        f = {"t": round(now, 3), "hands": pub, "track": track, "curl": curl, "s": s, "sf": sf, "gap": gap, "engaged": engaged, "speed": round(pxs), "pinch": pr, "joy": joy, "mode": cal.get("mode"), "gcurl": gcu, "gext": gex, "gx": gx, "gy": gy, "gdev": gdev, "hspeed": round(hpx), "enabled": enabled, "hold": round(hold, 1)}
+        f = {"t": round(now, 3), "hands": pub, "track": track, "curl": curl, "s": s, "sf": sf, "gap": gap, "engaged": engaged, "speed": round(pxs), "pinch": pr, "joy": joy, "mode": cal.get("mode"), "gcurl": gcu, "gext": gex, "gprob": None if gpr is None else round(gpr, 3), "gx": gx, "gy": gy, "gdev": gdev, "hspeed": round(hpx), "enabled": enabled, "hold": round(hold, 1)}
         with LOCK:
             if recording:
                 fn = f"{len(REC_STATE['frames']):04d}.jpg"; open(REC / REC_STATE["dir"] / fn, "wb").write(img)
@@ -607,7 +688,7 @@ def main():
                 json.dump({"label": REC_STATE["label"], "at": time.strftime("%Y-%m-%d %H:%M:%S"), "track": track, "aspect": Ww / Hh, "hand_seen": seen, "frames": fr},
                           open(REC / (REC_STATE["dir"] + ".json"), "w"))
                 log("saved recording", REC_STATE["dir"], len(fr), "frames"); REC_STATE.update(label=None, frames=[])
-            LIVE.clear(); LIVE.update(f, fps=fps, cal=cal, version=VERSION, access=access, setup_done=ready, camera=A.camera, zoom=bool(T and T.get("zoom")), cam=f"{cap.w}x{cap.h}", dark=dark_n >= 15, cam_restarts=restarts, frame_n=JPEG["n"], lock=lock_dir,
+            LIVE.clear(); LIVE.update(f, fps=fps, cal={k: v for k, v in cal.items() if k != "gmodel"}, version=VERSION, access=access, setup_done=ready, camera=A.camera, zoom=bool(T and T.get("zoom")), cam=f"{cap.w}x{cap.h}", dark=dark_n >= 15, cam_restarts=restarts, frame_n=JPEG["n"], lock=lock_dir,
                 recording=({"label": REC_STATE["label"], "left": round(REC_STATE["until"] - now, 1)} if recording else None))
         if A.debug and now - last_dbg > 0.5 and curl is not None:
             last_dbg = now; log(f"{track}: curl {curl:.2f}/{cal['curl']} gap {gap:.2f}/{cal['contact']} pos {s:+.2f} {'ENGAGED' if engaged else '-'} {round(pxs)} px/s {fps} fps")

@@ -1,6 +1,6 @@
 # PointScroll
 
-Scroll your Mac by pointing at it. Make a finger gun, point up to scroll up, down to scroll down, left or right to scroll sideways. Hold your hand open for 4 seconds to switch it on or off. Everything runs on your Mac: no cloud, no account.
+Scroll your Mac by pointing at it. Make a finger gun, point up to scroll up, down to scroll down, left or right to scroll sideways. Hold your open palm up to the camera for 4 seconds to switch it on or off. Everything runs on your Mac: no cloud, no account.
 
 ![PointScroll demo: a 3D hand points up, down, left and right while a window scrolls](docs/media/demo.gif)
 
@@ -28,11 +28,11 @@ Then open **http://127.0.0.1:8795** and follow the guided setup.
 
    | Step | What you do |
    |---|---|
-   | Pick your hand | Show only the hand you'll scroll with |
+   | Pick your hand | Hold up one hand or both, and choose |
    | Straight ahead | Finger gun pointed at the screen: the "no scroll" position |
    | Up, Down | Point that way and hold |
    | Left, Right | Optional: for sideways scrolling |
-   | Normal hand | Type, reach, rest: it learns what to ignore |
+   | Moving hand, Resting hand | Two clips of your normal hand: it learns what to ignore |
    | Results | Shows how well each direction is recognised; redo any weak one, then test |
 
    ![PointScroll Studio](docs/media/studio.png)
@@ -49,7 +49,7 @@ Settings are saved in `scroll-cal.json` on your Mac. If you move the camera, cho
 | Point up / down | Scroll up / down (further = faster) |
 | Point left / right | Scroll sideways |
 | Drop the gun | Stop |
-| Open hand, still, 4 s | Turn PointScroll on / off |
+| Open palm held up to the camera, still, 4 s | Turn PointScroll on / off (a sound confirms it) |
 
 **Use & settings** in the Studio adjusts speed, the still zone around "straight ahead", sideways scrolling, direction and the on/off hold time. Two other gestures are built in, each with its own guided setup: **pinch and hold** and a Quest-style **thumb slide**.
 
@@ -65,6 +65,7 @@ Click **Add Shortcut** twice, and turn on *Shortcuts › Settings › Advanced �
 
 - The camera is read through `ffmpeg`, at up to 1920×1440 and 60 fps from an iPhone, 30 fps from built-in cameras.
 - [MediaPipe Hand Landmarker](https://ai.google.dev/edge/mediapipe/solutions/vision/hand_landmarker) runs twice per frame: once on the whole picture to find both hands and tell them apart, and once on a full-resolution zoom box that follows your scrolling hand.
+- A small logistic model over 13 hand-shape measurements is trained on your own setup clips to tell your finger gun from any other hand shape; setup reports its error rate on a held-back part of the clips.
 - The pointing direction is measured in 3D, so pointing at the camera doesn't distort it, and matched against the directions you recorded.
 - Smoothing (One Euro filter), start/stop hysteresis, a still zone and an axis lock keep it steady. Scrolling is sent as normal scroll-wheel events, so it works in every app.
 
