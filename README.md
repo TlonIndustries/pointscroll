@@ -2,7 +2,9 @@
 
 Scroll your Mac by pointing at it. Make a finger gun, point up to scroll up, down to scroll down, left or right to scroll sideways. Hold your hand open for 4 seconds to switch it on or off. Everything runs on your Mac: no cloud, no account.
 
-<!-- demo: add media/demo.gif here (a short clip of the hand view, no face) -->
+![PointScroll demo: a 3D hand points up, down, left and right while a window scrolls](docs/media/demo.gif)
+
+**[Website and live demo →](https://tlonindustries.github.io/pointscroll)**  ·  by [T'lon Industries](https://github.com/TlonIndustries)
 
 ## What you need
 
@@ -13,7 +15,7 @@ Scroll your Mac by pointing at it. Make a finger gun, point up to scroll up, dow
 ## Install
 
 ```sh
-git clone https://github.com/<you>/pointscroll.git
+git clone https://github.com/TlonIndustries/pointscroll.git
 cd pointscroll
 ./install.sh
 ./pointscroll.sh
@@ -78,7 +80,7 @@ Nothing leaves your Mac. The camera is only used while PointScroll runs (`./hand
 
 ## Credits
 
-Inspired by and built alongside [barehands](https://github.com/jaredrhod/barehands) by Jared Rhodenizer. Hand tracking by Google MediaPipe.
+Made by [T'lon Industries](https://github.com/TlonIndustries). Inspired by and built alongside [barehands](https://github.com/jaredrhod/barehands) by Jared Rhodenizer. Hand tracking by Google MediaPipe.
 
 ## License
 

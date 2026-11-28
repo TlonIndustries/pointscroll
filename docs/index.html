@@ -1,0 +1,231 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>PointScroll: scroll your Mac by pointing at it</title>
+<meta name="description" content="Make a finger gun and point: up and down scrolls, left and right scrolls sideways. Free, open source, runs entirely on your Mac.">
+<meta property="og:title" content="PointScroll">
+<meta property="og:description" content="Scroll your Mac by pointing at it. Free, open source, fully local.">
+<meta property="og:image" content="https://tlonindustries.github.io/pointscroll/media/poster.png">
+<meta property="og:url" content="https://tlonindustries.github.io/pointscroll/">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Ccircle cx='16' cy='16' r='14' fill='%233d5afe'/%3E%3Ccircle cx='16' cy='16' r='5' fill='%23fff'/%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,600;12..96,800&family=Atkinson+Hyperlegible:wght@400;700&display=swap" rel="stylesheet">
+<style>
+:root{
+  --paper:#eef1f6; --panel:#f8f9fc; --ink:#15192b; --muted:#59617a; --line:#cfd5e1;
+  --signal:#3d5afe; --signal-soft:#dfe4ff; --clay:#d6a27c; --on:#1f8a5b; --off:#a1435c;
+  --display:"Bricolage Grotesque",ui-sans-serif,system-ui,sans-serif; --body:"Atkinson Hyperlegible",ui-sans-serif,system-ui,sans-serif;
+  color-scheme:light;
+}
+@media (prefers-color-scheme:dark){:root{--paper:#0f1220;--panel:#161a2c;--ink:#e8ebf4;--muted:#9aa2bb;--line:#2a3048;--signal:#8196ff;--signal-soft:#232a52;--clay:#d9a681;--on:#4cc48d;--off:#e27b95;color-scheme:dark}}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth}@media (prefers-reduced-motion:reduce){html{scroll-behavior:auto}}
+body{margin:0;background:var(--paper);color:var(--ink);font:17px/1.6 var(--body);-webkit-font-smoothing:antialiased}
+a{color:var(--signal)}a:focus-visible,button:focus-visible{outline:3px solid var(--signal);outline-offset:3px;border-radius:6px}
+.wrap{max-width:1160px;margin:0 auto;padding-left:max(20px,env(safe-area-inset-left));padding-right:max(20px,env(safe-area-inset-right))}
+header.top{display:flex;justify-content:space-between;align-items:center;padding-block:22px}
+.brand{font:800 20px/1 var(--display);letter-spacing:-.01em;display:flex;gap:10px;align-items:center;color:var(--ink);text-decoration:none}
+.brand i{width:14px;height:14px;border-radius:50%;background:var(--signal);box-shadow:0 0 0 4px var(--signal-soft)}
+.top nav{display:flex;gap:22px;font-size:15px}.top nav a{color:var(--muted);text-decoration:none}.top nav a:hover{color:var(--ink)}
+@media(max-width:640px){.top nav a:not(.gh){display:none}}
+
+/* hero */
+.hero{display:grid;grid-template-columns:minmax(0,0.9fr) minmax(0,1.25fr);gap:44px;align-items:center;padding-block:28px 64px}
+@media(max-width:920px){.hero{grid-template-columns:1fr;gap:28px}}
+h1{font:800 clamp(48px,7.4vw,92px)/.92 var(--display);letter-spacing:-.035em;margin:0 0 22px;text-wrap:balance}
+.lede{font-size:20px;color:var(--muted);max-width:30ch;margin:0 0 28px}
+.cta{display:flex;flex-wrap:wrap;gap:12px;align-items:center}
+.btn{display:inline-flex;align-items:center;gap:8px;font:700 16px/1 var(--body);padding:14px 20px;border-radius:999px;border:1.5px solid var(--ink);color:var(--ink);background:transparent;text-decoration:none;cursor:pointer}
+.btn.solid{background:var(--ink);color:var(--paper)}
+.facts{display:flex;flex-wrap:wrap;gap:8px 18px;margin-top:26px;color:var(--muted);font-size:14px;list-style:none;padding:0}
+.facts li::before{content:"";display:inline-block;width:6px;height:6px;border-radius:50%;background:var(--signal);margin-right:8px;vertical-align:middle}
+
+/* demo stage */
+.stage{position:relative;border-radius:22px;background:radial-gradient(120% 90% at 30% 20%,var(--panel),var(--paper));border:1px solid var(--line);overflow:hidden;aspect-ratio:16/10.5;min-height:300px}
+.stage canvas{position:absolute;inset:0;width:62%;height:100%;display:block}
+.mock{position:absolute;right:4%;top:10%;width:40%;height:74%;border-radius:12px;background:var(--panel);border:1px solid var(--line);box-shadow:0 18px 40px -22px rgba(20,25,45,.45);overflow:hidden}
+.mock .bar{height:26px;display:flex;gap:6px;align-items:center;padding:0 10px;border-bottom:1px solid var(--line)}
+.mock .bar b{width:9px;height:9px;border-radius:50%;background:var(--line)}
+.mock .view{position:absolute;inset:26px 0 0 0;overflow:hidden}
+.mock-content{position:absolute;left:0;top:0;width:1100px;padding:14px;will-change:transform}
+.mock-content .row{display:flex;gap:10px;margin-bottom:12px}
+.mock-content .tile{flex:0 0 120px;height:74px;border-radius:8px;background:var(--signal-soft)}
+.mock-content .tile:nth-child(3n){background:color-mix(in srgb,var(--clay) 45%,var(--panel))}
+.mock-content .ln{height:8px;border-radius:4px;background:var(--line);margin:8px 0;width:200px}
+.mock-content .ln.s{width:150px}.mock-content .ln.h{height:12px;width:120px;background:var(--muted);opacity:.5;margin-top:16px}
+.caption{position:absolute;left:18px;bottom:16px;right:46%;display:grid;gap:2px}
+.caption .g{font:800 clamp(18px,2.2vw,26px)/1.1 var(--display);letter-spacing:-.01em}
+.caption .s{color:var(--muted);font-size:15px}
+.hud{position:absolute;left:18px;top:16px;display:flex;gap:10px;align-items:center;font-size:13px;color:var(--muted)}
+.state{font-weight:700;padding:3px 10px;border-radius:999px;border:1.5px solid var(--off);color:var(--off)}
+.state.on{border-color:var(--on);color:var(--on)}
+.hold-ring{width:30px;height:30px}.hold-ring circle{fill:none;stroke-width:4}.hold-ring .bg{stroke:var(--line)}.hold-ring .arc{stroke:var(--signal);stroke-dasharray:100;stroke-dashoffset:100;transform:rotate(-90deg);transform-origin:50% 50%}
+.hold-ring[hidden]{display:none}
+.chips{display:flex;flex-wrap:wrap;gap:8px;margin-top:14px}
+.chip{font:700 14px/1 var(--body);padding:9px 14px;border-radius:999px;border:1.5px solid var(--line);background:var(--panel);color:var(--ink);cursor:pointer}
+.chip[aria-current="true"]{border-color:var(--signal);background:var(--signal-soft)}
+.chip.ctl{margin-left:auto;border-style:dashed}
+@media(max-width:560px){.stage{aspect-ratio:auto;height:430px}.stage canvas{width:100%;height:58%}.mock{left:6%;right:6%;width:auto;top:auto;bottom:16px;height:34%}.caption{right:18px;bottom:auto;top:52%}.chip.ctl{margin-left:0}}
+
+/* sections */
+section{padding-block:72px;border-top:1px solid var(--line)}
+h2{font:800 clamp(32px,4.2vw,48px)/1 var(--display);letter-spacing:-.025em;margin:0 0 14px;text-wrap:balance}
+.intro{color:var(--muted);max-width:60ch;margin:0 0 36px;font-size:18px}
+.gestures{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:16px}
+.gesture{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:20px;text-align:left;font:inherit;color:inherit;cursor:pointer}
+.gesture:hover{border-color:var(--signal)}
+.gesture h3{font:800 21px/1.1 var(--display);margin:12px 0 6px}.gesture p{margin:0;color:var(--muted);font-size:15px}
+.gesture svg{width:56px;height:56px;color:var(--signal)}
+.gesture .play{display:inline-block;margin-top:12px;font-size:13px;font-weight:700;color:var(--signal)}
+ol.setup{list-style:none;padding:0;margin:0;display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:0;counter-reset:s;border:1px solid var(--line);border-radius:16px;overflow:hidden;background:var(--panel)}
+ol.setup li{counter-increment:s;padding:20px 22px;border-right:1px solid var(--line);border-bottom:1px solid var(--line)}
+ol.setup li::before{content:counter(s);font:800 34px/1 var(--display);color:var(--signal);display:block;margin-bottom:8px}
+ol.setup b{display:block;margin-bottom:2px}ol.setup span{color:var(--muted);font-size:15px}
+.pipe{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:14px;position:relative}
+@media(max-width:860px){.pipe{grid-template-columns:1fr 1fr}}@media(max-width:520px){.pipe{grid-template-columns:1fr}}
+.pipe div{border-top:3px solid var(--signal);padding-top:14px}.pipe b{font:800 18px/1.2 var(--display);display:block;margin-bottom:6px}.pipe p{margin:0;color:var(--muted);font-size:15px}
+.two{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:40px}@media(max-width:820px){.two{grid-template-columns:1fr}}
+pre{margin:0;background:var(--ink);color:var(--paper);border-radius:14px;padding:18px 20px;overflow-x:auto;font:15px/1.7 ui-monospace,SFMono-Regular,Menlo,monospace}
+.copy{margin-top:10px}
+ul.plain{padding-left:20px;margin:0}ul.plain li{margin:6px 0}
+footer{padding-block:40px 56px;border-top:1px solid var(--line);color:var(--muted);font-size:15px;display:flex;flex-wrap:wrap;gap:12px 28px;justify-content:space-between}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
+body[data-capture] header.top,body[data-capture] .hero>div:first-child,body[data-capture] .chips,body[data-capture] main>section,body[data-capture] footer{display:none}
+body[data-capture] .hero{display:block;padding:0}body[data-capture] .wrap{max-width:none;padding:0}body[data-capture] .stage{border-radius:0;border:0;width:100vw;height:100vh;aspect-ratio:auto}
+</style>
+</head>
+<body>
+<div class="wrap">
+<header class="top">
+  <a class="brand" href="#"><i aria-hidden="true"></i>PointScroll</a>
+  <nav aria-label="Page"><a href="#gestures">Gestures</a><a href="#setup">Setup</a><a href="#how">How it works</a><a href="#install">Install</a><a class="gh" href="https://github.com/TlonIndustries/pointscroll">GitHub</a></nav>
+</header>
+
+<main>
+<div class="hero">
+  <div>
+    <h1>Point to scroll.</h1>
+    <p class="lede">Make a finger gun at your Mac. Point up or down to scroll, left or right to scroll sideways. Put it down to stop.</p>
+    <div class="cta"><a class="btn solid" href="#install">Install for Mac</a><a class="btn" href="https://github.com/TlonIndustries/pointscroll">View on GitHub</a></div>
+    <ul class="facts"><li>Free and open source</li><li>Runs entirely on your Mac</li><li>Works in every app</li></ul>
+  </div>
+  <div>
+    <div class="stage" id="stage" role="img" aria-label="Animated 3D hand demonstrating the PointScroll gestures, with a window scrolling in response">
+      <canvas></canvas>
+      <div class="hud"><span class="state">OFF</span><svg class="hold-ring" viewBox="0 0 36 36" hidden><circle class="bg" cx="18" cy="18" r="15.9"/><circle class="arc" cx="18" cy="18" r="15.9" pathLength="100"/></svg></div>
+      <div class="mock" aria-hidden="true"><div class="bar"><b></b><b></b><b></b></div><div class="view"><div class="mock-content" id="mockContent"></div></div></div>
+      <div class="caption" aria-live="polite"><span class="g" id="capG">Open hand, hold 4 s</span><span class="s" id="capS">Turns PointScroll on</span></div>
+    </div>
+    <div class="chips" role="group" aria-label="Play a gesture">
+      <button class="chip" data-g="on">On / off</button><button class="chip" data-g="up">Up</button><button class="chip" data-g="down">Down</button>
+      <button class="chip" data-g="left">Left</button><button class="chip" data-g="right">Right</button><button class="chip" data-g="stop">Stop</button>
+      <button class="chip ctl" id="pp">Pause</button>
+    </div>
+  </div>
+</div>
+
+<section id="gestures">
+  <h2>Five gestures. That's all of it.</h2>
+  <p class="intro">Your other hand stays on the keyboard or mouse. PointScroll only follows the hand you chose in setup, and ignores the other one.</p>
+  <div class="gestures">
+    <button class="gesture" data-g="up"><svg viewBox="0 0 56 56" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="28" cy="28" r="25" stroke-width="2" opacity=".35"/><path d="M28 40V16M18 26l10-10 10 10"/></svg><h3>Point up</h3><p>Scrolls up. The further you point, the faster it goes.</p><span class="play">Play in the demo</span></button>
+    <button class="gesture" data-g="down"><svg viewBox="0 0 56 56" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="28" cy="28" r="25" stroke-width="2" opacity=".35"/><path d="M28 16v24M18 30l10 10 10-10"/></svg><h3>Point down</h3><p>Scrolls down. Point back at the screen to stop.</p><span class="play">Play in the demo</span></button>
+    <button class="gesture" data-g="right"><svg viewBox="0 0 56 56" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="28" cy="28" r="25" stroke-width="2" opacity=".35"/><path d="M16 28h24M30 18l10 10-10 10"/><path d="M16 28h24" transform="rotate(180 28 28)" opacity="0"/></svg><h3>Point left or right</h3><p>Scrolls sideways: timelines, wide tables, image strips.</p><span class="play">Play in the demo</span></button>
+    <button class="gesture" data-g="stop"><svg viewBox="0 0 56 56" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" aria-hidden="true"><circle cx="28" cy="28" r="25" stroke-width="2" opacity=".35"/><path d="M20 20l16 16M36 20L20 36"/></svg><h3>Drop the gun</h3><p>Scrolling stops at once. A relaxed hand never scrolls.</p><span class="play">Play in the demo</span></button>
+    <button class="gesture" data-g="on"><svg viewBox="0 0 56 56" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" aria-hidden="true"><circle cx="28" cy="28" r="25" stroke-width="2" opacity=".35"/><circle cx="28" cy="28" r="12" stroke-dasharray="56 76" transform="rotate(-90 28 28)"/></svg><h3>Open hand, 4 seconds</h3><p>Turns PointScroll on or off. Moving your hand restarts the count, so typing never triggers it.</p><span class="play">Play in the demo</span></button>
+  </div>
+</section>
+
+<section id="setup">
+  <h2>Setup takes about five minutes.</h2>
+  <p class="intro">A setup page opens in your browser and walks you through it: a countdown, then a 5-second recording of each step. It learns how <em>your</em> hand points from where <em>your</em> camera sits, so no two setups are the same.</p>
+  <ol class="setup">
+    <li><b>Pick your hand</b><span>Show only the hand you'll scroll with.</span></li>
+    <li><b>Straight ahead</b><span>Finger gun pointed at your screen: the "no scroll" position.</span></li>
+    <li><b>Point up</b><span>Hold it for 5 seconds.</span></li>
+    <li><b>Point down</b><span>Hold it for 5 seconds.</span></li>
+    <li><b>Point left</b><span>Hold it for 5 seconds.</span></li>
+    <li><b>Point right</b><span>Hold it for 5 seconds.</span></li>
+    <li><b>Normal hand</b><span>Type, reach, wave: it learns what to ignore.</span></li>
+    <li><b>Fit and test</b><span>Shows how well each direction is recognised, then try it.</span></li>
+  </ol>
+</section>
+
+<section id="how">
+  <h2>How it works</h2>
+  <p class="intro">No cloud, no account, and no video ever leaves your Mac. It's a camera, Google's MediaPipe hand model, and a few hundred lines of Python.</p>
+  <div class="pipe">
+    <div><b>Camera</b><p>An iPhone as a webcam (Continuity Camera), up to 1920×1440 at 60 fps. The built-in camera works too.</p></div>
+    <div><b>Find both hands</b><p>A quick pass over the whole picture finds your hands and tells them apart.</p></div>
+    <div><b>Zoom in</b><p>A full-resolution box follows your scrolling hand, so even a small hand across the room is tracked precisely.</p></div>
+    <div><b>Read the direction</b><p>The pointing direction is measured in 3D and matched to the four directions you recorded.</p></div>
+    <div><b>Scroll</b><p>Smoothed, with a still zone and an axis lock, then sent as normal scroll-wheel events. Works in every app.</p></div>
+  </div>
+</section>
+
+<section id="install">
+  <div class="two">
+    <div>
+      <h2>Install</h2>
+      <p class="intro">Needs a Mac with <a href="https://brew.sh">Homebrew</a>. Apple silicon recommended.</p>
+      <pre id="cmd">git clone https://github.com/TlonIndustries/pointscroll.git
+cd pointscroll
+./install.sh
+./pointscroll.sh</pre>
+      <button class="btn copy" id="copyBtn">Copy commands</button>
+      <p class="intro" style="margin-top:20px">Then open <b>127.0.0.1:8795</b> for setup. The first time, macOS asks to let Terminal use the camera and control your computer: allow both.</p>
+    </div>
+    <div>
+      <h2>Private by design</h2>
+      <ul class="plain">
+        <li>Everything runs on your Mac. Nothing is uploaded.</li>
+        <li>The camera is only used while PointScroll is running. Stop it and the camera is released.</li>
+        <li>Setup clips stay in a local folder that is never committed or shared.</li>
+        <li>Optional voice control: <i>"Hey Siri, I want to go handsfree now"</i>.</li>
+      </ul>
+      <h2 style="margin-top:36px;font-size:28px">Other gestures</h2>
+      <p class="intro" style="margin:0">Prefer something else? Two more are built in: <b>pinch and hold</b> (pinch, then move your hand) and a Quest-style <b>thumb slide</b>.</p>
+    </div>
+  </div>
+</section>
+</main>
+
+<footer>
+  <span>PointScroll by <a href="https://github.com/TlonIndustries">T'lon Industries</a>. AGPL-3.0.</span>
+  <span>Built on ideas from <a href="https://github.com/jaredrhod/barehands">barehands</a> by Jared Rhodenizer. Hand tracking by <a href="https://ai.google.dev/edge/mediapipe/solutions/vision/hand_landmarker">Google MediaPipe</a>.</span>
+</footer>
+</div>
+
+<script type="module">
+import { createDemo, SCRIPT } from './demo.js';
+const $ = id => document.getElementById(id);
+// mock window content: rows of tiles and text, wider and taller than the window
+const mc = $('mockContent'); let html = '';
+for (let r = 0; r < 14; r++) { html += '<div class="row">' + Array.from({ length: 8 }, () => '<div class="tile"></div>').join('') + '</div><div class="ln h"></div><div class="ln"></div><div class="ln s"></div>'; }
+mc.innerHTML = html;
+const cap = new URLSearchParams(location.search).has('capture');
+if (cap) { document.body.dataset.capture = '1'; $('stage').dataset.capture = '1'; }
+const chips = [...document.querySelectorAll('.chip[data-g]')];
+const demo = createDemo($('stage'), { onStep(S) {
+  $('capG').textContent = S.label; $('capS').textContent = S.sub;
+  chips.forEach(c => c.setAttribute('aria-current', String(c.dataset.g === S.id)));
+}});
+window.__demo = demo;
+const pp = $('pp'); const syncPP = () => pp.textContent = demo.playing ? 'Pause' : 'Play';
+pp.onclick = () => { demo.playing ? demo.pause() : demo.play(); syncPP(); }; syncPP();
+document.querySelectorAll('[data-g]').forEach(b => b.addEventListener('click', () => {
+  demo.jump(b.dataset.g); syncPP();
+  if (b.classList.contains('gesture')) $('stage').scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block: 'center' });
+}));
+$('copyBtn').onclick = async () => {
+  const t = $('cmd').textContent;
+  try { await navigator.clipboard.writeText(t); $('copyBtn').textContent = 'Copied'; }
+  catch { const r = document.createRange(); r.selectNodeContents($('cmd')); getSelection().removeAllRanges(); getSelection().addRange(r); $('copyBtn').textContent = 'Selected: press ⌘C'; }
+  setTimeout(() => $('copyBtn').textContent = 'Copy commands', 1800);
+};
+</script>
+</body>
+</html>
